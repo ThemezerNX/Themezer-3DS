@@ -35,12 +35,18 @@ std::string describeFatal()
     try
     {
         std::string why = "no exception";
+        bool outOfMemory = false; // failedAllocation also keeps sizes of nothrow news the app handled
         if (const std::type_info* type = abi::__cxa_current_exception_type())
         {
             why = type->name();
             try
             {
                 throw;
+            }
+            catch (const std::bad_alloc& e)
+            {
+                why = why + ": " + e.what();
+                outOfMemory = true;
             }
             catch (const std::exception& e)
             {
@@ -50,7 +56,7 @@ std::string describeFatal()
             {
             }
         }
-        if (const size_t failed = failedAllocation)
+        if (const size_t failed = outOfMemory ? failedAllocation.load() : 0)
             why += ", the last allocation that failed asked for " + std::to_string(failed) + " bytes";
         why += threadGetCurrent() ? ", on a worker thread" : ", on the main thread";
         size_t largest = 0;
