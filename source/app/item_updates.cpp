@@ -91,6 +91,7 @@ void App::checkItemUpdates()
                             LOG_INFO("item updates: %zu downloads, %zu answers, %zu newer", checked.updates.downloads.size(),
                                      checked.updates.answers.size(), newer);
                             itemUpdates_ = std::move(checked.updates);
+                            anyNewer_ = newer > 0;
                             for (size_t i = 0; i < std::size(updates::kKinds); ++i)
                             {
                                 if (!checked.renamed[i])
@@ -109,6 +110,8 @@ void App::checkItemUpdates()
 
 const updates::Answer* App::newerItemOf(updates::Kind kind, std::string_view fileName) const
 {
+    if (!anyNewer_)
+        return nullptr;
     const updates::Answer* answer =
         updates::answerFor(itemUpdates_.answers, itemUpdates_.downloads, kind, fileName);
     return answer && answer->newer ? answer : nullptr;
@@ -133,6 +136,7 @@ void App::itemsUpdated(const std::vector<std::string>& ids)
     std::erase_if(itemUpdates_.answers, [&](const updates::Answer& answer) {
         return std::ranges::find(ids, answer.id) != ids.end();
     });
+    anyNewer_ = std::ranges::any_of(itemUpdates_.answers, [](const updates::Answer& answer) { return answer.newer; });
 }
 
 void App::downloadSaved(std::string_view path)

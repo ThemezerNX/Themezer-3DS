@@ -402,3 +402,44 @@ TEST(item_updates_install_refuses_without_changing_anything)
     CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".part"));
     CHECK(!versions.get("/Themes/" + kGalaxy));
 }
+
+// The API's own contract snapshot (moonfish 6a1db8bb4, rest.db-spec.ts.snap "Themezer-3DS app/v1 updates"), less the
+// image URLs and descriptions: a newer item asked by a legacy ID, a splash asked in lower case, an unversioned badge set.
+TEST(item_updates_parse_contract_snapshot)
+{
+    const auto answers = updates::parseAnswers(
+        R"({"items":[{"asked":"ABD7","item":{"author":"seed-owner","canonicalFilename":"Pastel Home Theme by seed-owner (Themezer-1).zip","downloadUrl":"https://3ds.themezer.net/app/v1/themes/1/download?src=update","filename":"Pastel Home Theme by seed-owner (Themezer-T1).zip","hexId":"1","id":"1","name":"Pastel Home"},"kind":"themes","newer":true,"updatedAt":1767960000000},)"
+        R"({"asked":"sABDB","item":{"author":"seed-other","canonicalFilename":"Top Screen Splash Splash by seed-other (Themezer-1).zip","downloadUrl":"https://3ds.themezer.net/app/v1/splashes/1/download?src=update","filename":"Top Screen Splash Splash by seed-other (Themezer-S1).zip","hexId":"1","id":"1","name":"Top Screen Splash"},"kind":"splashes","newer":false,"updatedAt":1768046400000},)"
+        R"({"asked":"1","item":{"author":"seed-owner","badgeCount":2,"canonicalFilename":"Mario Badges Badge Set by seed-owner (Themezer-1).zip","downloadUrl":"https://3ds.themezer.net/app/v1/badges/1/download?src=update","filename":"Mario Badges Badge Set by seed-owner (Themezer-BS1).zip","hexId":"1","id":"1","name":"Mario Badges"},"kind":"badges","newer":false,"updatedAt":1768132800000}]})");
+    REQUIRE(answers.has_value());
+    REQUIRE(answers->size() == 3);
+    CHECK((*answers)[0].newer && (*answers)[0].id == "1" && (*answers)[0].asked == "ABD7");
+    CHECK_EQ((*answers)[0].filename, "Pastel Home Theme by seed-owner (Themezer-1).zip");
+    CHECK((*answers)[0].legacyId.empty());
+    CHECK((*answers)[1].kind == Kind::Splashes);
+    // the file "(Themezer-SABDB)" is asked as SABDB; the answer's "sABDB" is it
+    const updates::Download splash{Kind::Splashes, "Top (Themezer-SABDB).zip", "SABDB", 1};
+    CHECK(updates::answerFor(*answers, splash) == &(*answers)[1]);
+    CHECK((*answers)[2].kind == Kind::Badges && (*answers)[2].updatedAt == 1768132800000);
+}
+
+// The likeliest failure: the SD card is full. Nothing is deleted, nothing replaced, nothing half written.
+TEST(item_updates_install_on_a_full_card_changes_nothing)
+{
+    test::MemoryFs sd;
+    const std::string legacy = "/Themes/Galaxy Alpha v1 by Jaludex (Themezer-F8).zip";
+    const Bytes old = themeZip(1);
+    const Bytes canonical = themeZip(2);
+    sd.put(legacy, old);
+    sd.put("/Themes/" + kGalaxy, canonical);
+    auto downloads = updates::findDownloads(sd, Kind::Themes);
+    const std::vector<updates::Answer> answers{answer(Kind::Themes, "F8", "1A2D6", kGalaxy, true, 7, "F8")};
+    auto versions = updates::Versions::parse("5\t/Themes/" + kGalaxy + "\n");
+    sd.failWritesAfter(0);
+    CHECK(!updates::install(sd, answers[0], downloads, answers, themeZip(9), versions).has_value());
+    CHECK_EQ(sd.data(legacy), old);
+    CHECK_EQ(sd.data("/Themes/" + kGalaxy), canonical);
+    CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".part"));
+    CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".old"));
+    CHECK_EQ(versions.get("/Themes/" + kGalaxy).value_or(0), int64_t(5));
+}

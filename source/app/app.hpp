@@ -134,6 +134,7 @@ private:
     u64 nextStatus_ = 0;
     uint32_t folderGenerations_[3] = {};
     ItemUpdates itemUpdates_;
+    bool anyNewer_ = false; // in itemUpdates_: the pages ask for every row they draw
 };
 
 } // namespace tz
