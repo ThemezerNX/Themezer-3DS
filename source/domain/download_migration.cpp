@@ -121,7 +121,8 @@ size_t migrateLegacyDownloads(FileSystem& sd, std::string_view folder, std::span
                                                                           legacyId.value_or(""), prefix);
                                   }) != 1)
             continue;
-        // A folder of the zip's name is one badge set with it (badges::findSets()): renaming the zip alone would split it.
+        // badges::findSets() names a zip's set by its parsed name, or by its whole stem when that doesn't parse; then a
+        // folder of that stem is the same set, which renaming the zip alone would split. Leave such a pair as it is.
         const auto stem = path::stem(download.fileName);
         if (std::ranges::any_of(*entries, [&](const DirEntry& entry)
                                 { return entry.isDirectory && path::equalsIgnoreCase(entry.name, stem); }))
