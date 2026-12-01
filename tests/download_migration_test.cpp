@@ -118,3 +118,16 @@ TEST(download_migration_preserves_duplicate_identities_with_different_titles)
         CHECK(sd.hasFile("/Themes/" + download.fileName));
     CHECK_EQ(sd.data("/Themes/New (Themezer-A02).zip"), archive);
 }
+
+TEST(download_migration_keeps_a_badge_sets_zip_with_its_folder)
+{
+    test::MemoryFs sd;
+    const std::string zip = "/Badges/Cats Badge Set by Ana (Themezer-BS22).zip";
+    sd.put(zip, test::storedZip({{"badge.png", {0x22}}}));
+    sd.put("/Badges/Cats Badge Set by Ana (Themezer-BS22)/extra.png", {0x33});
+
+    const auto badges = library::findLegacyDownloads(sd, "/Badges", "BS");
+    REQUIRE(badges.size() == 1);
+    CHECK_EQ(library::migrateLegacyDownloads(sd, "/Badges", badges, {{"BS22", "2D22"}}, {}), 0u);
+    CHECK(sd.hasFile(zip));
+}

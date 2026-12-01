@@ -4,6 +4,7 @@
 #include "domain/download_migration.hpp"
 
 #include "app/app.hpp"
+#include "app/config.hpp"
 #include "domain/library.hpp"
 #include "services/themezer.hpp"
 #include "sys/jobs.hpp"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <optional>
 #include <set>
 
 namespace tz
@@ -35,17 +37,27 @@ constexpr std::array kDownloadFolders{
 
 using Downloads = std::array<std::vector<library::LegacyDownload>, kDownloadFolders.size()>;
 
-std::map<std::string, std::string> resolveDownloadIds(const Downloads& downloads, const CancelToken& token)
+struct Resolved
+{
+    std::map<std::string, std::string> canonicalIds;
+    bool complete = true; // Themezer answered for every file: found, or not there
+};
+
+Resolved resolveDownloadIds(const Downloads& downloads, const CancelToken& token)
 {
     net::Client client;
-    std::map<std::string, std::string> canonicalIds;
+    Resolved resolved;
+    auto& canonicalIds = resolved.canonicalIds;
     std::set<std::string_view> checked;
     for (size_t i = 0; i < kDownloadFolders.size(); ++i)
     {
         for (const auto& download : downloads[i])
         {
             if (token.cancelled())
-                return canonicalIds;
+            {
+                resolved.complete = false;
+                return resolved;
+            }
             if (!checked.insert(download.id).second)
                 continue;
             auto canonical =
@@ -56,11 +68,19 @@ std::map<std::string, std::string> resolveDownloadIds(const Downloads& downloads
             {
                 // Keep any confirmations we already have. Unresolved files are checked again on the next start.
                 log::writeError("download name lookup", canonical.error());
-                return canonicalIds;
+                resolved.complete = false;
+                return resolved;
             }
         }
     }
-    return canonicalIds;
+    return resolved;
+}
+
+// Once a pass was complete, the next starts don't look again; until then (offline, cancelled), every start does.
+void markRenamed(FileSystem& sd)
+{
+    if (auto written = sd.writeFile(kDownloadsRenamedMarker, {}); !written)
+        log::writeError("mark downloads renamed", written.error());
 }
 
 } // namespace
@@ -69,35 +89,45 @@ void App::migrateDownloadNames()
 {
     jobs::async(
         Lane::Io,
-        [this](const CancelToken& token)
+        [this](const CancelToken& token) -> std::optional<Downloads>
         {
+            if (sd().exists(kDownloadsRenamedMarker))
+                return std::nullopt;
             Downloads downloads;
             for (size_t i = 0; i < kDownloadFolders.size() && !token.cancelled(); ++i)
             {
                 const auto& folder = kDownloadFolders[i];
                 downloads[i] = library::findLegacyDownloads(sd(), folder.path, catalog::themezerPrefix(folder.kind));
             }
+            if (!token.cancelled() && std::ranges::all_of(downloads, [](const auto& folder) { return folder.empty(); }))
+            {
+                markRenamed(sd());
+                return std::nullopt;
+            }
             return downloads;
         },
-        [this](Downloads downloads)
+        [this](std::optional<Downloads> downloads)
         {
-            if (std::ranges::all_of(downloads, [](const auto& folder) { return folder.empty(); }))
+            if (!downloads || std::ranges::all_of(*downloads, [](const auto& folder) { return folder.empty(); }))
                 return;
-            auto pending = std::make_shared<Downloads>(std::move(downloads));
+            auto pending = std::make_shared<Downloads>(std::move(*downloads));
             jobs::async(
                 Lane::Background, [pending](const CancelToken& token) { return resolveDownloadIds(*pending, token); },
-                [this, pending](std::map<std::string, std::string> canonicalIds)
+                [this, pending](Resolved resolved)
                 {
-                    if (canonicalIds.empty())
+                    if (resolved.canonicalIds.empty() && !resolved.complete)
                         return;
                     jobs::async(
                         Lane::Io,
-                        [this, pending, canonicalIds = std::move(canonicalIds)](const CancelToken& token)
+                        [this, pending, resolved = std::move(resolved)](const CancelToken& token)
                         {
                             std::array<size_t, kDownloadFolders.size()> changed{};
                             for (size_t i = 0; i < kDownloadFolders.size() && !token.cancelled(); ++i)
                                 changed[i] = library::migrateLegacyDownloads(sd(), kDownloadFolders[i].path,
-                                                                             (*pending)[i], canonicalIds, token);
+                                                                             (*pending)[i], resolved.canonicalIds,
+                                                                             token);
+                            if (resolved.complete && !token.cancelled())
+                                markRenamed(sd());
                             return changed;
                         },
                         [this](const std::array<size_t, kDownloadFolders.size()>& changed)

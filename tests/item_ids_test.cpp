@@ -208,3 +208,87 @@ TEST(item_ids_matches_themezer_download)
         CHECK(!ids::matchesThemezerDownload(name, "1ED69", "34", "T"));
     CHECK(!ids::matchesThemezerDownload("Old name (Themezer-T34).zip", "", "34", "T"));
 }
+
+// Released 1.2.x took a ThemePlaza "(12345)" file for the Themezer item 12345. catalog::isDownloadOf() checks a
+// Themezer item with matchesThemezerDownload() and a ThemePlaza item with fileNameHasId(stem, ThemePlaza, id), then by
+// item.filename, which only Themezer items have and which always carries the Themezer tag. Both branches are here.
+TEST(item_ids_never_match_across_sites)
+{
+    // a Themezer ID of digits alone, as live app/v1 answers ("id": "25401"), against ThemePlaza's files of that number
+    for (const char* name : {"key lento by jabula07 (25401).zip", "key lento Theme by jabula07 (25401).zip",
+                             "key lento by jabula07 (25401) (2).zip", "Mario (25401).zip"})
+    {
+        for (const char* prefix : {"T", "S", "BS"})
+            CHECK(!ids::matchesThemezerDownload(name, "25401", "", prefix));
+        CHECK(!ids::fileNameHasId(name, ids::Site::Themezer, "25401"));
+        CHECK(!ids::fileNameHasId(name, ids::Site::Themezer, "T25401"));
+    }
+    // and the other way: Themezer's files, bare, prefixed or copied, against the ThemePlaza item of that number
+    for (const char* name :
+         {"key lento Theme by jabula07 (Themezer-25401)", "key lento Theme by jabula07 (Themezer-T25401)",
+          "key lento Theme by jabula07 (Themezer-25401) (2)", "Boot Splash by x (Themezer-S25401)",
+          "Set Badge Set by x (Themezer-BS25401)"})
+    {
+        CHECK(!ids::fileNameHasId(name, ids::Site::ThemePlaza, "25401"));
+        CHECK(ids::siteOfFileName(std::string(name) + ".zip") == ids::Site::Themezer);
+    }
+    // each still matches its own site
+    CHECK(ids::matchesThemezerDownload("key lento Theme by jabula07 (Themezer-25401).zip", "25401", "", "T"));
+    CHECK(ids::fileNameHasId("key lento by jabula07 (25401)", ids::Site::ThemePlaza, "25401"));
+}
+
+TEST(item_ids_copy_numbers_never_match)
+{
+    // a copy's number, or a year, is never an ID: not alone, not after the ID, not before " by "
+    for (const char* name : {"Mario (2)", "Mario (2024)", "Mario (2) (2024)", "Mario (2024) Theme by x"})
+        CHECK(!ids::idInFileName(name).has_value());
+    for (const char* id : {"2", "2024"})
+    {
+        CHECK(!ids::fileNameHasId("Mario by mira (152151) (2)", ids::Site::ThemePlaza, id));
+        CHECK(!ids::fileNameHasId("Mario by mira (152151) (2024)", ids::Site::ThemePlaza, id));
+        CHECK(!ids::fileNameHasId("Mario (2024) by mira (152151)", ids::Site::ThemePlaza, id));
+        CHECK(!ids::fileNameHasId("Mario (" + std::string(id) + ")", ids::Site::ThemePlaza, id));
+        CHECK(!ids::matchesThemezerDownload("Mario Theme by x (Themezer-1ED69) (" + std::string(id) + ").zip", id, "",
+                                            "T"));
+        CHECK(!ids::matchesThemezerDownload("Mario (" + std::string(id) + ").zip", id, "", "T"));
+    }
+    CHECK(ids::fileNameHasId("Mario by mira (152151) (2024)", ids::Site::ThemePlaza, "152151"));
+    CHECK(ids::matchesThemezerDownload("Mario Theme by x (Themezer-1ED69) (2024).zip", "1ED69", "", "T"));
+}
+
+// What live app/v1 answers since #16 (2026-12-01, themes page 1 and /id/): "id" and "hexId" bare, "legacyHexId" null,
+// "filename" prefixed and "canonicalFilename" bare. Every name an SD card can hold for the item matches it.
+TEST(item_ids_match_live_app_v1)
+{
+    struct Live
+    {
+        const char* id;
+        const char* prefix;
+        const char* filename;
+        const char* canonicalFilename;
+    };
+    for (const Live& item :
+         {Live{"25401", "T", "key lento Theme by jabula07 (Themezer-T25401).zip",
+               "key lento Theme by jabula07 (Themezer-25401).zip"},
+          Live{"253F2", "T", "thuggistry Theme by jabula07 (Themezer-T253F2).zip",
+               "thuggistry Theme by jabula07 (Themezer-253F2).zip"},
+          Live{"2540B", "S", "x Splash by y (Themezer-S2540B).zip", "x Splash by y (Themezer-2540B).zip"},
+          Live{"252BD", "BS", "x Badge Set by y (Themezer-BS252BD).zip", "x Badge Set by y (Themezer-252BD).zip"}})
+    {
+        CHECK(ids::matchesThemezerDownload(item.filename, item.id, "", item.prefix));
+        CHECK(ids::matchesThemezerDownload(item.canonicalFilename, item.id, "", item.prefix));
+        // the app saves under the canonical name, normalized from either field
+        CHECK_EQ(ids::normalizeThemezerZipFilename(item.filename, item.id), std::string(item.canonicalFilename));
+        CHECK_EQ(ids::normalizeThemezerZipFilename(item.canonicalFilename, item.id),
+                 std::string(item.canonicalFilename));
+        CHECK_EQ(ids::canonicalThemezerDownloadName(item.filename, item.id), std::string(item.canonicalFilename));
+        // another kind's prefix is another item
+        for (const char* other : {"T", "S", "BS"})
+            if (std::string_view(other) != item.prefix)
+                CHECK(!ids::matchesThemezerDownload(item.filename, item.id, "", other));
+    }
+    // an item with a legacy hex ID (none on 3DS today): its old prefixed name, by either ID
+    CHECK(ids::matchesThemezerDownload("Mario Theme by x (Themezer-T34).zip", "25401", "34", "T"));
+    CHECK(ids::matchesThemezerDownload("Mario Theme by x (Themezer-T25401).zip", "25401", "34", "T"));
+    CHECK(!ids::matchesThemezerDownload("Mario Theme by x (Themezer-T34).zip", "25401", "", "T"));
+}

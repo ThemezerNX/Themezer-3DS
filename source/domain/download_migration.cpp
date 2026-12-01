@@ -121,6 +121,11 @@ size_t migrateLegacyDownloads(FileSystem& sd, std::string_view folder, std::span
                                                                           legacyId.value_or(""), prefix);
                                   }) != 1)
             continue;
+        // A folder of the zip's name is one badge set with it (badges::findSets()): renaming the zip alone would split it.
+        const auto stem = path::stem(download.fileName);
+        if (std::ranges::any_of(*entries, [&](const DirEntry& entry)
+                                { return entry.isDirectory && path::equalsIgnoreCase(entry.name, stem); }))
+            continue;
         std::string name = ids::canonicalThemezerDownloadName(download.fileName, match->second);
         if (name.empty() || path::equalsIgnoreCase(name, download.fileName))
             continue;

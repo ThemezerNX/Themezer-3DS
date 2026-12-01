@@ -224,6 +224,9 @@ std::optional<Lookup> typedLookup(std::string_view text, Site browseSite)
 std::optional<IdInName> idInFileName(std::string_view fileName)
 {
     constexpr size_t kMinThemePlazaDigits = 3; // shortcut: not a copy's "(2)", nor ThemePlaza's first 99 items
+    // ThemePlaza names its downloads "<name> by <author> (<id>)": its ID is the first number after the last " by ", so
+    // that a year in the title, or a copy's "(2)" or "(2024)" after the ID, is never read as one.
+    const size_t by = fileName.rfind(" by ");
     std::optional<IdInName> themezer;
     std::optional<IdInName> themePlaza;
     for (size_t open = fileName.find('('); open != std::string_view::npos; open = fileName.find('(', open + 1))
@@ -238,7 +241,8 @@ std::optional<IdInName> idInFileName(std::string_view fileName)
             if (auto id = themezerId(written); id && path::equalsIgnoreCase(*id, written))
                 themezer = IdInName{Site::Themezer, std::move(*id), open, close + 1};
         }
-        else if (inside.size() >= kMinThemePlazaDigits && !inside.starts_with('0'))
+        else if (!themePlaza && by != std::string_view::npos && open > by && inside.size() >= kMinThemePlazaDigits &&
+                 !inside.starts_with('0'))
         {
             if (auto id = themePlazaId(inside); id && *id == inside)
                 themePlaza = IdInName{Site::ThemePlaza, std::move(*id), open, close + 1};

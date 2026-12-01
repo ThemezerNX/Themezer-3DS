@@ -39,9 +39,9 @@ std::optional<Lookup> typedLookup(std::string_view text, Site browseSite);
 
 // The ID a file's name carries the way the sites name their downloads, "<name> Theme by <author> (Themezer-T1ED69)"
 // and "<name> by <author> (152151)": Themezer's tag in any case, with a quick ID or the plain hexadecimal one
-// ("(Themezer-1ED69)"), or ThemePlaza's 3 to 9 digits, anywhere in the name
-// so that a download is recognised whatever the rest of its name is; the last one, so that a copy's " (2)" after it
-// doesn't count, and Themezer's over a number. Every reading of a file's name goes through this.
+// ("(Themezer-1ED69)"), anywhere in the name so that a download is recognised whatever the rest of its name is, the
+// last one; or ThemePlaza's 3 to 9 digits, the first after the last " by ", so that a copy's "(2)" or "(2024)" after it
+// doesn't count. Themezer's over a number. Every reading of a file's name goes through this.
 struct IdInName
 {
     Site site = Site::Elsewhere;
