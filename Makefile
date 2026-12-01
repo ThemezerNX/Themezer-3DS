@@ -222,6 +222,9 @@ $(CIA): $(ELF) $(BUILD)/banner.bnr $(BUILD)/icon.icn $(META)/app.rsf $(META)/log
 		-DAPP_TITLE="$(APP_PROCESS_NAME)" -DAPP_PRODUCT_CODE="$(APP_PRODUCT_CODE)" \
 		-DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)" -DAPP_ROMFS="$(ROMFS)" \
 		-major $(VERSION_MAJOR) -minor $(VERSION_MINOR) -micro $(VERSION_MICRO)
+	@# A makerom without the fix in the README writes minor 0 (v1.3.0 shipped as 1.0.0, which AM refuses as a
+	@# downgrade): fail rather than build a CIA that can't update anyone.
+	@python3 tools/cia_version.py $@ $(VERSION_MAJOR) $(VERSION_MINOR) $(VERSION_MICRO) > /dev/null
 	@echo built ... $(notdir $@) $(VERSION)
 
 #---------------------------------------------------------------------------------

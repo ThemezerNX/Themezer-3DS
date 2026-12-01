@@ -50,7 +50,14 @@ dkp-pacman -S 3ds-dev 3ds-curl 3ds-mbedtls 3ds-jansson 3ds-libpng 3ds-zlib
 ```
 
 and [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) on
-your `PATH`. Then:
+your `PATH`. Build makerom from source with this fix, or every CIA gets minor version 0 and can't update an installed
+one (the build checks it and fails):
+
+```sh
+sed -i.bak 's/titleVersion\[VER_MINOR\]/titleVersion[1]/' makerom/src/user_settings.c  # in Project_CTR, before make
+```
+
+Then:
 
 ```sh
 make          # out/themezer-3ds.3dsx and out/themezer-3ds.cia

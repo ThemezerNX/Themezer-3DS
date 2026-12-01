@@ -43,6 +43,12 @@ jobs:
           apt-get update && apt-get install -y --no-install-recommends unzip curl ca-certificates build-essential
           # makerom from source: its Linux release needs a newer glibc than the container has
           curl -fsSL --retry 3 https://github.com/3DSGuy/Project_CTR/archive/refs/tags/makerom-v0.19.0.tar.gz | tar xz -C /tmp
+          # shortcut: makerom's own version macro VER_MINOR (19, src/version.h) replaces the title-version index of the
+          # same name in user_settings.c, so -minor is written past titleVersion[3] and every CIA got minor 0 (v1.3.0
+          # was 1.0.0, a downgrade AM refuses with D8E08027). Upstream bug, on master too; drop this once makerom
+          # fixes it. The Makefile checks the built CIA's version either way.
+          sed -i 's/titleVersion\[VER_MINOR\]/titleVersion[1]/' /tmp/Project_CTR-makerom-v0.19.0/makerom/src/user_settings.c
+          test "$(grep -c 'titleVersion\[1\]' /tmp/Project_CTR-makerom-v0.19.0/makerom/src/user_settings.c)" = 3
           make -C /tmp/Project_CTR-makerom-v0.19.0/makerom -j"$(nproc)" deps
           make -C /tmp/Project_CTR-makerom-v0.19.0/makerom -j"$(nproc)"
           install -m 755 /tmp/Project_CTR-makerom-v0.19.0/makerom/bin/makerom /usr/local/bin/makerom
