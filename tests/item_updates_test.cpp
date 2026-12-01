@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Themezer-3DS contributors
 
+#include "core/zip.hpp"
 #include "domain/item_updates.hpp"
 #include "fixtures.hpp"
 #include "memory_fs.hpp"
@@ -74,44 +75,15 @@ TEST(item_updates_find_downloads)
     CHECK(updates::findDownloads(sd, Kind::Splashes).empty());
 }
 
-TEST(item_updates_versions)
-{
-    auto versions = updates::Versions::parse("1764512345678\t/Themes/A (Themezer-1A2D6).zip\n"
-                                             "bad line\n12\t\n-5\t/Themes/B.zip\n7x\t/Themes/C.zip\n"
-                                             "42\t/Splashes/S (Themezer-25).zip\n9007199254740992\t/Themes/Unsafe.zip\n1.5\t/Themes/F.zip\n");
-    CHECK_EQ(versions.get("/themes/a (themezer-1a2d6).ZIP").value_or(0), int64_t(1764512345678));
-    CHECK_EQ(versions.get("/Splashes/S (Themezer-25).zip").value_or(0), int64_t(42));
-    CHECK(!versions.get("/Themes/B.zip"));
-    CHECK(!versions.get("/Themes/C.zip"));
-    CHECK(!versions.get("/Themes/Unsafe.zip")); // past a safe integer: Themezer would drop the item
-    CHECK(!versions.get("/Themes/F.zip"));
-    versions.move("/Themes/A (Themezer-1A2D6).zip", "/Themes/A2.zip");
-    CHECK(!versions.get("/Themes/A (Themezer-1A2D6).zip"));
-    CHECK_EQ(versions.get("/Themes/A2.zip").value_or(0), int64_t(1764512345678));
-    versions.erase("/Splashes/S (Themezer-25).zip");
-    CHECK_EQ(versions.text(), std::string("1764512345678\t/Themes/A2.zip\n"));
-    versions.set("/Themes/bad\tname.zip", 5);
-    CHECK_EQ(versions.text(), std::string("1764512345678\t/Themes/A2.zip\n"));
-
-    test::MemoryFs sd;
-    CHECK(versions.save(sd, "/3ds/themezer-3ds/item-versions.txt").has_value());
-    auto loaded = updates::Versions::load(sd, "/3ds/themezer-3ds/item-versions.txt");
-    CHECK_EQ(loaded.text(), versions.text());
-    // nothing changed: not written again
-    sd.data("/3ds/themezer-3ds/item-versions.txt") = {};
-    CHECK(loaded.save(sd, "/3ds/themezer-3ds/item-versions.txt").has_value());
-    CHECK(sd.data("/3ds/themezer-3ds/item-versions.txt").empty());
-    CHECK(!updates::Versions::load(sd, "/missing.txt").get("/Themes/A2.zip"));
-}
-
 TEST(item_updates_queries_and_request)
 {
     std::vector<updates::Download> downloads{{Kind::Themes, "A (Themezer-F8).zip", "F8", 1},
                                              {Kind::Themes, "A copy (Themezer-f8).zip", "F8", 1},
                                              {Kind::Themes, "B (Themezer-1A2D6).zip", "1A2D6", 1},
                                              {Kind::Badges, "C (Themezer-F8).zip", "F8", 1}};
-    auto versions = updates::Versions::parse("100\t/Themes/A (Themezer-F8).zip\n200\t/Themes/A copy (Themezer-f8).zip\n");
-    const auto queries = updates::queries(downloads, versions);
+    downloads[0].version = 100;
+    downloads[1].version = 200;
+    const auto queries = updates::queries(downloads);
     REQUIRE(queries.size() == 3);
     CHECK(queries[0].kind == Kind::Themes && queries[0].id == "F8" && queries[0].version.value_or(0) == 200);
     CHECK(queries[1].id == "1A2D6" && !queries[1].version);
@@ -183,23 +155,6 @@ TEST(item_updates_answers_by_kind_and_asked_id)
     CHECK(!updates::answerFor(answers, prefixed)); // asked as F8, not as TF8
 }
 
-TEST(item_updates_baseline)
-{
-    std::vector<updates::Download> downloads{{Kind::Themes, "A (Themezer-25401).zip", "25401", 1},
-                                             {Kind::Themes, "B (Themezer-F8).zip", "F8", 1},
-                                             {Kind::Themes, "C (Themezer-7).zip", "7", 1},
-                                             {Kind::Themes, "D (Themezer-9).zip", "9", 1}};
-    const std::vector<updates::Answer> answers{answer(Kind::Themes, "25401", "25401", "A.zip", false, 1000),
-                                               answer(Kind::Themes, "F8", "1A2D6", kGalaxy, true, 2000),
-                                               answer(Kind::Themes, "7", "7", "C.zip", false, 3000)};
-    auto versions = updates::Versions::parse("5\t/Themes/C (Themezer-7).zip\n");
-    updates::baseline(versions, downloads, answers);
-    CHECK_EQ(versions.get("/Themes/A (Themezer-25401).zip").value_or(0), int64_t(1000));
-    CHECK(!versions.get("/Themes/B (Themezer-F8).zip")); // newer: set when the update is in
-    CHECK_EQ(versions.get("/Themes/C (Themezer-7).zip").value_or(0), int64_t(5));
-    CHECK(!versions.get("/Themes/D (Themezer-9).zip")); // not answered
-}
-
 // The live case: "Galaxy Alpha v1", id 1A2D6, legacyHexId F8, under each old name a card can have.
 TEST(item_updates_rename_old_ids_to_canonical)
 {
@@ -214,17 +169,15 @@ TEST(item_updates_rename_old_ids_to_canonical)
         REQUIRE(downloads.size() == 1);
         const std::vector<updates::Answer> answers{
             answer(Kind::Themes, downloads[0].id, "1A2D6", kGalaxy, false, 1764512345678, "F8")};
-        auto versions = updates::Versions::parse("9\t/Themes/" + oldName + "\n");
-        CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, {}), 1u);
+        CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, {}), 1u);
         CHECK(!sd.hasFile("/Themes/" + oldName));
         REQUIRE(sd.hasFile("/Themes/" + kGalaxy));
         CHECK_EQ(sd.data("/Themes/" + kGalaxy), archive);
         CHECK_EQ(downloads[0].fileName, kGalaxy);
-        CHECK_EQ(versions.get("/Themes/" + kGalaxy).value_or(0), int64_t(9));
         // asked again under its new name, it is the item's own ID: nothing more to do
         auto again = updates::findDownloads(sd, Kind::Themes);
         CHECK_EQ(updates::rename(sd, Kind::Themes, again, {{answer(Kind::Themes, "1A2D6", "1A2D6", kGalaxy)}},
-                                 versions, {}),
+                                 {}),
                  0u);
     }
 }
@@ -241,9 +194,8 @@ TEST(item_updates_rename_splashes_and_badge_sets)
         answer(Kind::Splashes, "26C", "1B92B", "Blue Splash by Ana (Themezer-1B92B).zip"),
         answer(Kind::Badges, "6D", "1B98F", "Cats Badge Set by Ana (Themezer-1B98F).zip"),
         answer(Kind::Badges, "BS33", "2D33", "Metadata only Badge Set by x (Themezer-2D33).zip")};
-    updates::Versions versions;
-    CHECK_EQ(updates::rename(sd, Kind::Splashes, all, answers, versions, {}), 1u);
-    CHECK_EQ(updates::rename(sd, Kind::Badges, all, answers, versions, {}), 1u);
+    CHECK_EQ(updates::rename(sd, Kind::Splashes, all, answers, {}), 1u);
+    CHECK_EQ(updates::rename(sd, Kind::Badges, all, answers, {}), 1u);
     CHECK(sd.hasFile("/Splashes/Blue Splash by Ana (Themezer-1B92B).zip"));
     CHECK(sd.hasFile("/Badges/Cats Badge Set by Ana (Themezer-1B98F).zip"));
     CHECK(sd.hasFile("/Badges/Metadata only (Themezer-BS33).zip")); // no badges in it
@@ -260,8 +212,7 @@ TEST(item_updates_rename_leaves_what_it_cant_prove)
     REQUIRE(downloads.size() == 3);
     const std::vector<updates::Answer> answers{answer(Kind::Themes, "T2", "AA2", "Broken (Themezer-AA2).zip"),
                                                answer(Kind::Themes, "T3", "AA3", "Wrong (Themezer-AA3).zip")};
-    updates::Versions versions;
-    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, {}), 0u);
+    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, {}), 0u);
     CHECK(sd.hasFile("/Themes/Unanswered (Themezer-T1).zip"));
     CHECK(sd.hasFile("/Themes/Broken (Themezer-T2).zip"));
     CHECK(sd.hasFile("/Themes/Wrong content (Themezer-T3).zip"));
@@ -286,9 +237,8 @@ TEST(item_updates_rename_never_takes_a_name_or_splits_a_set)
         answer(Kind::Themes, "T3", "A03", "Same (Themezer-A03).zip"),
         answer(Kind::Themes, "T4", "A04", "Same (Themezer-A03).zip"),
         answer(Kind::Badges, "BS9", "B09", "Odd Badge Set by x (Themezer-B09).zip")};
-    updates::Versions versions;
-    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, {}), 0u);
-    CHECK_EQ(updates::rename(sd, Kind::Badges, downloads, answers, versions, {}), 0u);
+    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, {}), 0u);
+    CHECK_EQ(updates::rename(sd, Kind::Badges, downloads, answers, {}), 0u);
     for (const auto& download : downloads)
         CHECK(sd.hasFile(std::string(updates::folderOf(download.kind)) + "/" + download.fileName));
     CHECK_EQ(sd.data("/Themes/one (Themezer-A01).ZIP"), Bytes{0x55});
@@ -302,16 +252,15 @@ TEST(item_updates_rename_rechecks_and_can_be_cancelled)
     sd.put(fileName, themeZip());
     auto downloads = updates::findDownloads(sd, Kind::Themes);
     const std::vector<updates::Answer> answers{answer(Kind::Themes, "T2", "1F02", "Forest (Themezer-1F02).zip")};
-    updates::Versions versions;
     sd.put(fileName, test::storedZip({{"body_LZ.bin", test::themeBody(0, 0x3000)}})); // changed since the scan
-    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, {}), 0u);
+    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, {}), 0u);
 
     downloads = updates::findDownloads(sd, Kind::Themes);
     CancelToken cancelled;
     cancelled.cancel();
-    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, cancelled), 0u);
+    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, cancelled), 0u);
     CHECK(sd.hasFile(fileName));
-    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, {}), 1u);
+    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, {}), 1u);
     CHECK(sd.hasFile("/Themes/Forest (Themezer-1F02).zip"));
 }
 
@@ -324,8 +273,7 @@ TEST(item_updates_rename_keeps_both_copies_of_an_item)
     auto downloads = updates::findDownloads(sd, Kind::Themes);
     // the copy under the current ID has a version and is up to date: Themezer doesn't answer for it
     const std::vector<updates::Answer> answers{answer(Kind::Themes, "F8", "1A2D6", kGalaxy, false, 1, "F8")};
-    updates::Versions versions;
-    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, versions, {}), 0u);
+    CHECK_EQ(updates::rename(sd, Kind::Themes, downloads, answers, {}), 0u);
     CHECK(sd.hasFile("/Themes/Galaxy Alpha v1 by Jaludex (Themezer-F8).zip"));
     CHECK(sd.hasFile("/Themes/" + kGalaxy));
 }
@@ -346,9 +294,8 @@ TEST(item_updates_install_deletes_only_proven_copies)
     const std::vector<updates::Answer> answers{
         answer(Kind::Themes, "F8", "1A2D6", kGalaxy, true, 1764600000000, "F8"),
         answer(Kind::Themes, "T1A2D7", "1A2D7", "Other (Themezer-1A2D7).zip")};
-    auto versions = updates::Versions::parse("5\t" + legacy + "\n");
     const Bytes update = themeZip(9);
-    auto updated = updates::install(sd, answers[0], downloads, answers, update, versions);
+    auto updated = updates::install(sd, answers[0], downloads, answers, update);
     REQUIRE(updated.has_value());
     CHECK_EQ(updated->path, "/Themes/" + kGalaxy);
     CHECK_EQ(sd.data("/Themes/" + kGalaxy), update);
@@ -359,8 +306,6 @@ TEST(item_updates_install_deletes_only_proven_copies)
     for (const char* kept : {"/Themes/Galaxy Alpha v1 by Jaludex (248).zip", "/Themes/Galaxy Alpha v1 (Themezer-TF8) copy.zip",
                              "/Themes/Galaxy Alpha v1 (Themezer-T1A2D7).zip", "/Themes/Galaxy splash (Themezer-SF8).zip"})
         CHECK(sd.hasFile(kept));
-    CHECK_EQ(versions.get("/Themes/" + kGalaxy).value_or(0), int64_t(1764600000000));
-    CHECK(!versions.get(legacy));
 }
 
 TEST(item_updates_install_keeps_copies_it_cant_prove)
@@ -370,11 +315,10 @@ TEST(item_updates_install_keeps_copies_it_cant_prove)
     sd.put(legacy, themeZip(1));
     auto downloads = updates::findDownloads(sd, Kind::Themes);
     const std::vector<updates::Answer> answers{answer(Kind::Themes, "F8", "1A2D6", kGalaxy, true, 7, "F8")};
-    updates::Versions versions;
 
     // changed since the check: kept
     sd.put(legacy, test::storedZip({{"body_LZ.bin", test::themeBody(0, 0x3000)}}));
-    auto updated = updates::install(sd, answers[0], downloads, answers, themeZip(9), versions);
+    auto updated = updates::install(sd, answers[0], downloads, answers, themeZip(9));
     REQUIRE(updated.has_value());
     CHECK(updated->deleted.empty());
     CHECK(sd.hasFile(legacy));
@@ -389,18 +333,16 @@ TEST(item_updates_install_refuses_without_changing_anything)
     sd.put("/Themes/" + kGalaxy, {0x77}); // the item's name, but not a theme
     auto downloads = updates::findDownloads(sd, Kind::Themes);
     const std::vector<updates::Answer> answers{answer(Kind::Themes, "F8", "1A2D6", kGalaxy, true, 7, "F8")};
-    updates::Versions versions;
 
     // a splash where a theme should be
-    auto wrong = updates::install(sd, answers[0], downloads, answers, test::storedZip({{"splash.bin", {1}}}), versions);
+    auto wrong = updates::install(sd, answers[0], downloads, answers, test::storedZip({{"splash.bin", {1}}}));
     CHECK(!wrong.has_value());
     // another file has the name: not overwritten
-    auto taken = updates::install(sd, answers[0], downloads, answers, themeZip(9), versions);
+    auto taken = updates::install(sd, answers[0], downloads, answers, themeZip(9));
     CHECK(!taken.has_value());
     CHECK_EQ(sd.data("/Themes/" + kGalaxy), Bytes{0x77});
     CHECK(sd.hasFile(legacy));
     CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".part"));
-    CHECK(!versions.get("/Themes/" + kGalaxy));
 }
 
 // The API's own contract snapshot (moonfish 6a1db8bb4, rest.db-spec.ts.snap "Themezer-3DS app/v1 updates"), less the
@@ -434,44 +376,12 @@ TEST(item_updates_install_on_a_full_card_changes_nothing)
     sd.put("/Themes/" + kGalaxy, canonical);
     auto downloads = updates::findDownloads(sd, Kind::Themes);
     const std::vector<updates::Answer> answers{answer(Kind::Themes, "F8", "1A2D6", kGalaxy, true, 7, "F8")};
-    auto versions = updates::Versions::parse("5\t/Themes/" + kGalaxy + "\n");
     sd.failWritesAfter(0);
-    CHECK(!updates::install(sd, answers[0], downloads, answers, themeZip(9), versions).has_value());
+    CHECK(!updates::install(sd, answers[0], downloads, answers, themeZip(9)).has_value());
     CHECK_EQ(sd.data(legacy), old);
     CHECK_EQ(sd.data("/Themes/" + kGalaxy), canonical);
     CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".part"));
     CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".old"));
-    CHECK_EQ(versions.get("/Themes/" + kGalaxy).value_or(0), int64_t(5));
-}
-
-// Only a missing store is empty. One that can't be read (here: too big) is never written over that run.
-TEST(item_updates_versions_unreadable_store_is_kept)
-{
-    test::MemoryFs sd;
-    const std::string store = "/3ds/themezer-3ds/item-versions.txt";
-    auto missing = updates::Versions::load(sd, store);
-    missing.set("/Themes/A.zip", 5);
-    CHECK(missing.save(sd, store).has_value());
-    CHECK(sd.hasFile(store));
-
-    const Bytes big(4 * 1024 * 1024 + 1, 'x');
-    sd.put(store, big);
-    auto unreadable = updates::Versions::load(sd, store);
-    CHECK(unreadable.save(sd, store).has_value() == false); // fails with the read error, even with nothing changed
-    unreadable.set("/Themes/A.zip", 6);
-    CHECK(!unreadable.save(sd, store).has_value());
-    CHECK_EQ(sd.data(store), big);
-}
-
-TEST(item_updates_versions_prune_gone_files)
-{
-    test::MemoryFs sd;
-    sd.put("/Themes/Here (Themezer-1A2D6).zip", themeZip());
-    auto versions = updates::Versions::parse("5\t/Themes/Here (Themezer-1A2D6).zip\n6\t/Themes/Gone (Themezer-F8).zip\n");
-    versions.prune(sd);
-    CHECK_EQ(versions.text(), std::string("5\t/Themes/Here (Themezer-1A2D6).zip\n"));
-    CHECK(versions.save(sd, "/v.txt").has_value());
-    CHECK(sd.hasFile("/v.txt"));
 }
 
 // Reviewi's probe: a badge-set zip that is a proven copy, with a folder of its stem beside it. The two make one set,
@@ -488,11 +398,150 @@ TEST(item_updates_install_keeps_a_copy_paired_with_a_folder)
     REQUIRE(downloads.size() == 2);
     const std::string name = "Cats Badge Set by Ana (Themezer-2D22).zip";
     const std::vector<updates::Answer> answers{answer(Kind::Badges, "BS22", "2D22", name, true, 7, "22")};
-    updates::Versions versions;
-    auto updated = updates::install(sd, answers[0], downloads, answers, set, versions);
+    auto updated = updates::install(sd, answers[0], downloads, answers, set);
     REQUIRE(updated.has_value());
     CHECK(updated->deleted == std::vector<std::string>{"/Badges/Cats (Themezer-BS22).zip"});
     CHECK(updated->kept == std::vector<std::string>{paired});
     CHECK(sd.hasFile(paired));
     CHECK(sd.hasFile("/Badges/" + name));
+}
+
+namespace
+{
+
+// the end of cdn.themezer.net/3ds/themes/<uuid>/theme.zip of 25401 (1126485 bytes), read on 2026-12-01
+constexpr uint8_t kEnd25401[] = {
+    0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x6a, 0x58, 0x81, 0x5d, 0x6c, 0xeb, 0xa6, 0x0a,
+    0xfd, 0xa0, 0x01, 0x00, 0xf1, 0xcf, 0x01, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x62, 0x6f, 0x64, 0x79, 0x5f, 0x4c, 0x5a, 0x2e, 0x62, 0x69, 0x6e, 0x50, 0x4b, 0x01,
+    0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x6a, 0x58, 0x81, 0x5d, 0xe1, 0xa7, 0x96, 0xf2, 0xc2, 0x93, 0x0d,
+    0x00, 0xe0, 0x43, 0x12, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x26,
+    0xa1, 0x01, 0x00, 0x62, 0x67, 0x6d, 0x2e, 0x62, 0x63, 0x73, 0x74, 0x6d, 0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00,
+    0x00, 0x00, 0x08, 0x00, 0x6a, 0x58, 0x81, 0x5d, 0x71, 0x1d, 0x1d, 0x87, 0xa5, 0xcb, 0x01, 0x00, 0x99, 0xcc, 0x01, 0x00,
+    0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x35, 0x0f, 0x00, 0x70, 0x72,
+    0x65, 0x76, 0x69, 0x65, 0x77, 0x2e, 0x70, 0x6e, 0x67, 0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08,
+    0x00, 0x6a, 0x58, 0x81, 0x5d, 0x91, 0x78, 0x51, 0x1d, 0x8e, 0x1c, 0x00, 0x00, 0x89, 0x1c, 0x00, 0x00, 0x08, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdd, 0x00, 0x11, 0x00, 0x69, 0x63, 0x6f, 0x6e, 0x2e,
+    0x70, 0x6e, 0x67, 0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x6a, 0x58, 0x81, 0x5d, 0x14,
+    0x82, 0x6c, 0x7d, 0x71, 0x11, 0x00, 0x00, 0xc0, 0x36, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x91, 0x1d, 0x11, 0x00, 0x69, 0x6e, 0x66, 0x6f, 0x2e, 0x73, 0x6d, 0x64, 0x68, 0x50, 0x4b,
+    0x05, 0x06, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x05, 0x00, 0x16, 0x01, 0x00, 0x00, 0x29, 0x2f, 0x11, 0x00, 0x00, 0x00,
+};
+constexpr uint64_t kSize25401 = 1126485;
+// the end of cdn.themezer.net/3ds/themes/<uuid>/theme.zip of 1A2D6 (3433060 bytes), read on 2026-12-01
+constexpr uint8_t kEnd1A2D6[] = {
+    0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x60, 0x0a, 0x46, 0x5d, 0x32, 0xe4, 0x93, 0x88,
+    0x57, 0xd1, 0x03, 0x00, 0xe5, 0x3f, 0x04, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x62, 0x6f, 0x64, 0x79, 0x5f, 0x4c, 0x5a, 0x2e, 0x62, 0x69, 0x6e, 0x50, 0x4b, 0x01,
+    0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x60, 0x0a, 0x46, 0x5d, 0x8b, 0x7c, 0x1b, 0x31, 0x74, 0xca, 0x2d,
+    0x00, 0x20, 0xdd, 0x30, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80,
+    0xd1, 0x03, 0x00, 0x62, 0x67, 0x6d, 0x2e, 0x62, 0x63, 0x73, 0x74, 0x6d, 0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00,
+    0x00, 0x00, 0x08, 0x00, 0x60, 0x0a, 0x46, 0x5d, 0xce, 0x44, 0x57, 0xbb, 0x55, 0x9d, 0x02, 0x00, 0x1e, 0x9e, 0x02, 0x00,
+    0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1b, 0x9c, 0x31, 0x00, 0x70, 0x72,
+    0x65, 0x76, 0x69, 0x65, 0x77, 0x2e, 0x70, 0x6e, 0x67, 0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08,
+    0x00, 0x60, 0x0a, 0x46, 0x5d, 0x1c, 0xeb, 0xef, 0xf7, 0x2c, 0x19, 0x00, 0x00, 0x27, 0x19, 0x00, 0x00, 0x08, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x99, 0x39, 0x34, 0x00, 0x69, 0x63, 0x6f, 0x6e, 0x2e,
+    0x70, 0x6e, 0x67, 0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x60, 0x0a, 0x46, 0x5d, 0x96,
+    0x31, 0x24, 0x19, 0x26, 0x0e, 0x00, 0x00, 0xc0, 0x36, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0xeb, 0x52, 0x34, 0x00, 0x69, 0x6e, 0x66, 0x6f, 0x2e, 0x73, 0x6d, 0x64, 0x68, 0x50, 0x4b,
+    0x05, 0x06, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x05, 0x00, 0x16, 0x01, 0x00, 0x00, 0x38, 0x61, 0x34, 0x00, 0x00, 0x00,
+};
+constexpr uint64_t kSize1A2D6 = 3433060;
+
+// A file of that size whose last bytes are those: the app reads only a zip's end to list it.
+class EndOfFile final : public Reader
+{
+public:
+    EndOfFile(std::span<const uint8_t> end, uint64_t size) : end_(end), size_(size) {}
+    uint64_t size() const override { return size_; }
+    Expected<void> readAt(uint64_t offset, MutableByteSpan out) override
+    {
+        if (offset + out.size() > size_)
+            return fail(Errc::InvalidData, "past the end");
+        const uint64_t endStart = size_ - end_.size();
+        for (size_t i = 0; i < out.size(); ++i)
+            out[i] = offset + i >= endStart ? end_[offset + i - endStart] : 0;
+        return {};
+    }
+
+private:
+    std::span<const uint8_t> end_;
+    uint64_t size_;
+};
+
+uint16_t dosDate(int year, int month, int day)
+{
+    return static_cast<uint16_t>((year - 1980) << 9 | month << 5 | day);
+}
+
+uint16_t dosTime(int hour, int minute, int second)
+{
+    return static_cast<uint16_t>(hour << 11 | minute << 5 | second / 2);
+}
+
+} // namespace
+
+TEST(item_updates_dos_time_is_utc)
+{
+    CHECK_EQ(dosTimeToUnixMs(dosDate(2026, 12, 1), dosTime(11, 3, 20)).value_or(0), int64_t(1796123000000));
+    CHECK_EQ(dosTimeToUnixMs(dosDate(1980, 1, 1), dosTime(0, 0, 0)).value_or(0), int64_t(315532800000));
+    CHECK_EQ(dosTimeToUnixMs(dosDate(2000, 2, 29), dosTime(23, 59, 58)).value_or(0), int64_t(951868798000));
+    CHECK_EQ(dosTimeToUnixMs(dosDate(2107, 12, 31), dosTime(23, 59, 58)).value_or(0), int64_t(4354819198000));
+    // seconds are stored halved: 21 s reads as 20 s
+    CHECK_EQ(dosTimeToUnixMs(dosDate(2026, 12, 1), dosTime(11, 3, 21)).value_or(0), int64_t(1796123000000));
+    // not a date or time: 0 (what tools write for none), month 13, day 0, Feb 29 of 2026, 24:00, minute 60, second 60
+    for (const auto& [date, time] : std::initializer_list<std::pair<uint16_t, uint16_t>>{
+             {0, 0}, {dosDate(2026, 13, 1), 0}, {dosDate(2026, 1, 0), 0}, {dosDate(2026, 2, 29), 0},
+             {dosDate(2026, 1, 1), dosTime(24, 0, 0)}, {dosDate(2026, 1, 1), dosTime(0, 60, 0)},
+             {dosDate(2026, 1, 1), uint16_t(30)}})
+        CHECK(!dosTimeToUnixMs(date, time));
+}
+
+// Live archives (2026-12-01): Themezer stamped each entry with the build time, in UTC, after the item's updatedAt.
+TEST(item_updates_version_from_a_themezer_zip)
+{
+    // 25401 "key lento": built 2026-12-01 11:03:20 (even seconds), updatedAt 1796122938095 (11:02:18.095)
+    const auto lento = updates::archiveVersion(std::make_shared<EndOfFile>(kEnd25401, kSize25401));
+    CHECK_EQ(lento.value_or(0), int64_t(1796123000000 + 2000));
+    CHECK(*lento > 1796122938095);
+    // 1A2D6 "Galaxy Alpha v1": rebuilt 2026-10-06 01:19:00 without an edit, updatedAt 1782875870773 (2026-07-01)
+    const auto galaxy = updates::archiveVersion(std::make_shared<EndOfFile>(kEnd1A2D6, kSize1A2D6));
+    CHECK_EQ(galaxy.value_or(0), int64_t(1791249540000 + 2000));
+    CHECK(*galaxy > 1782875870773);
+}
+
+// The 2 s cover the rounding: a build in the same even second as the edit, or the one after, still reads as at or
+// after it.
+TEST(item_updates_version_covers_the_two_second_rounding)
+{
+    const int64_t edit = 1796123001999; // 11:03:21.999, the last moment that's stamped 11:03:20
+    Bytes zip = test::storedZip({{"body_LZ.bin", test::themeBody(1)}});
+    // storedZip writes no time; stamp its one central-directory entry 11:03:20
+    const size_t central = std::string_view(reinterpret_cast<const char*>(zip.data()), zip.size()).rfind("PK\x01\x02");
+    REQUIRE(central != std::string_view::npos);
+    const uint16_t time = dosTime(11, 3, 21), date = dosDate(2026, 12, 1);
+    zip[central + 12] = time & 0xFF;
+    zip[central + 13] = time >> 8;
+    zip[central + 14] = date & 0xFF;
+    zip[central + 15] = date >> 8;
+    const auto version = updates::archiveVersion(std::make_shared<MemoryReader>(zip));
+    REQUIRE(version.has_value());
+    CHECK(*version >= edit); // Themezer answers newer only when updatedAt > version
+    CHECK_EQ(*version, int64_t(1796123002000));
+}
+
+TEST(item_updates_version_missing)
+{
+    // no time on any entry (storedZip writes 0): no version
+    CHECK(!updates::archiveVersion(std::make_shared<MemoryReader>(test::storedZip({{"body_LZ.bin", {1}}}))));
+    // not a zip
+    CHECK(!updates::archiveVersion(std::make_shared<MemoryReader>(Bytes{0x42})));
+    // findDownloads gives each file its version, or none
+    test::MemoryFs sd;
+    sd.put("/Themes/Untimed (Themezer-1A2D6).zip", test::storedZip({{"body_LZ.bin", test::themeBody(1)}}));
+    const auto downloads = updates::findDownloads(sd, Kind::Themes);
+    REQUIRE(downloads.size() == 1);
+    CHECK(!downloads[0].version);
+    CHECK_EQ(updates::requestBody(updates::queries(downloads)),
+             std::string(R"({"items":[{"kind":"themes","id":"1A2D6"}]})"));
 }

@@ -471,6 +471,29 @@ void applyZip64(ByteSpan field, uint64_t& size, uint64_t& compressedSize, uint64
 
 } // namespace
 
+std::optional<int64_t> dosTimeToUnixMs(uint16_t date, uint16_t time)
+{
+    const int year = 1980 + (date >> 9);
+    const unsigned month = (date >> 5) & 15;
+    const unsigned day = date & 31;
+    const unsigned hour = time >> 11;
+    const unsigned minute = (time >> 5) & 63;
+    const unsigned second = (time & 31) * 2;
+    constexpr uint8_t kDays[] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month < 1 || month > 12 || day < 1 || day > kDays[month - 1] || hour > 23 || minute > 59 || second > 59)
+        return std::nullopt;
+    // days since 1970-01-01 of a date in the proleptic Gregorian calendar (Howard Hinnant's days_from_civil)
+    const int y = year - (month <= 2);
+    const int era = y / 400;
+    const unsigned yearOfEra = static_cast<unsigned>(y - era * 400);
+    const unsigned dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    const unsigned dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+    const int64_t days = int64_t(era) * 146097 + dayOfEra - 719468;
+    if (month == 2 && day == 29 && !(year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)))
+        return std::nullopt;
+    return ((days * 24 + hour) * 60 + minute) * 60000 + int64_t(second) * 1000;
+}
+
 Expected<ZipArchive> ZipArchive::open(std::shared_ptr<Reader> reader)
 {
     if (!reader)
@@ -531,6 +554,8 @@ Expected<ZipArchive> ZipArchive::open(std::shared_ptr<Reader> reader)
         entry.compressedSize = readU32(header + 20);
         entry.size = readU32(header + 24);
         entry.localHeaderOffset = readU32(header + 42);
+        entry.dosTime = readU16(header + 12);
+        entry.dosDate = readU16(header + 14);
         const ByteSpan rawName(header + kCentralSize, nameLength);
 
         std::string unicodePath;

@@ -143,17 +143,6 @@ Expected<std::optional<DirEntry>> existingDownload(FileSystem& sd, const Fetched
     return std::nullopt;
 }
 
-// A file saved anew, not as an update: the version the item update check knew of it no longer holds; the next check
-// gives it its first.
-Expected<void> forgetVersion(FileSystem& sd, const std::string& path)
-{
-    auto versions = updates::Versions::load(sd, kItemVersionsPath);
-    versions.erase(path);
-    if (auto saved = versions.save(sd, kItemVersionsPath); !saved)
-        log::writeError("item versions", saved.error());
-    return {};
-}
-
 void finish(const Saved& saved, const std::function<void(Saved)>& done)
 {
     App::get().downloadSaved(saved.path);
@@ -178,8 +167,7 @@ void askToReplace(const Saved& saved, std::shared_ptr<MemoryReader> unsaved, uin
                          const DirEntry current = TZ_TRY(sd.stat(saved.path));
                          if (current.isDirectory || current.size != originalSize)
                              return fail(Errc::Busy, "the download changed while asking to replace it");
-                         TZ_CHECK(saveFile(sd, saved.path, unsaved->bytes(), true));
-                         return forgetVersion(sd, saved.path);
+                         return saveFile(sd, saved.path, unsaved->bytes(), true);
                      },
                      [saved, done](Expected<void> replaced) {
                          if (!replaced)
@@ -297,7 +285,6 @@ void save(const Fetched& fetched, std::function<void(Saved)> done)
             if (existing)
                 return existing;
             TZ_CHECK(saveFile(sd, fetched.saved.path, fetched.unsaved->bytes(), false));
-            TZ_CHECK(forgetVersion(sd, fetched.saved.path));
             return std::nullopt;
         },
         [fetched, done](Expected<std::optional<DirEntry>> result) {
@@ -487,8 +474,7 @@ void updateItems(std::vector<updates::Answer> items)
                     ++result.failed;
                     continue;
                 }
-                auto versions = updates::Versions::load(sd, kItemVersionsPath);
-                auto updated = updates::install(sd, item, known.downloads, known.answers, std::move(got->body), versions);
+                auto updated = updates::install(sd, item, known.downloads, known.answers, std::move(got->body));
                 if (!updated)
                 {
                     log::writeError("item update", updated.error());
@@ -502,8 +488,6 @@ void updateItems(std::vector<updates::Answer> items)
                     LOG_INFO("item update: deleted %s, a copy of %s", deleted.c_str(), item.id.c_str());
                 for (const std::string& kept : updated->kept)
                     LOG_INFO("item update: kept %s, a copy of %s: pairs with a folder", kept.c_str(), item.id.c_str());
-                if (auto saved = versions.save(sd, kItemVersionsPath); !saved)
-                    log::writeError("item versions", saved.error());
                 result.updated.push_back(item.id);
                 result.kinds[static_cast<size_t>(item.kind)] = true;
             }

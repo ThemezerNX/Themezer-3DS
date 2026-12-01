@@ -21,8 +21,8 @@ constexpr const char* kBadgeBackupFolder = TZ_APP_FOLDER "/badge-backup";
 constexpr const char* kBadgeExportFolder = TZ_APP_FOLDER "/Badge exports";
 // there once the HOME Menu's badges were saved as sets in /Badges, the first time the badges page opened
 constexpr const char* kBadgesSavedMarker = TZ_APP_FOLDER "/badges-saved";
-// the version of each Themezer download, for the item update check (see domain/item_updates.hpp)
-constexpr const char* kItemVersionsPath = TZ_APP_FOLDER "/item-versions.txt";
+// where 1.3.0's development builds kept each download's version; removed at the start, as nothing reads it
+constexpr const char* kOldItemVersionsPath = TZ_APP_FOLDER "/item-versions.txt";
 // A download installed without being kept: written here, installed, and removed again (also when the app starts, for
 // one an install that didn't finish left). Not in a folder the library reads.
 constexpr const char* kInstallOncePath = TZ_APP_FOLDER "/download.zip";

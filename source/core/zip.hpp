@@ -9,6 +9,7 @@
 #include "core/io.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,9 +25,16 @@ struct ZipEntry
     uint32_t crc32 = 0;
     uint16_t method = 0; // 0 stored, 8 deflated
     uint64_t localHeaderOffset = 0;
+    // when it was last changed, in MS-DOS's local date and time (no time zone, even seconds)
+    uint16_t dosDate = 0;
+    uint16_t dosTime = 0;
 
     bool isDirectory() const { return !name.empty() && name.back() == '/'; }
 };
+
+// An MS-DOS date and time as Unix milliseconds, taken as UTC. Nothing for one that isn't a real date and time (0, as
+// tools write for "unknown", among them).
+std::optional<int64_t> dosTimeToUnixMs(uint16_t date, uint16_t time);
 
 class ZipArchive
 {

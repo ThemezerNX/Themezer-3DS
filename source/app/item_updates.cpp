@@ -45,13 +45,17 @@ void App::checkItemUpdates()
         Lane::Io,
         [this](const CancelToken& token) {
             auto scan = std::make_shared<Scan>();
+            // 1.3.0's development builds kept versions here; they're read from the archives now
+            if (sd().exists(kOldItemVersionsPath))
+                if (auto removed = sd().removeFile(kOldItemVersionsPath); !removed)
+                    log::writeError("remove item-versions.txt", removed.error());
             for (updates::Kind kind : updates::kKinds)
             {
                 if (token.cancelled())
                     break;
                 std::ranges::move(updates::findDownloads(sd(), kind), std::back_inserter(scan->downloads));
             }
-            scan->queries = updates::queries(scan->downloads, updates::Versions::load(sd(), kItemVersionsPath));
+            scan->queries = updates::queries(scan->downloads);
             return scan;
         },
         [this](std::shared_ptr<Scan> scan) {
@@ -74,15 +78,9 @@ void App::checkItemUpdates()
                         Lane::Io,
                         [this, scan, answers = std::move(*answers)](const CancelToken& token) mutable {
                             Checked checked;
-                            // read again: a download since the scan may have changed them
-                            auto versions = updates::Versions::load(sd(), kItemVersionsPath);
-                            versions.prune(sd());
-                            updates::baseline(versions, scan->downloads, answers);
                             for (size_t i = 0; i < std::size(updates::kKinds); ++i)
-                                checked.renamed[i] = updates::rename(sd(), updates::kKinds[i], scan->downloads,
-                                                                     answers, versions, token);
-                            if (auto saved = versions.save(sd(), kItemVersionsPath); !saved)
-                                log::writeError("item versions", saved.error());
+                                checked.renamed[i] =
+                                    updates::rename(sd(), updates::kKinds[i], scan->downloads, answers, token);
                             checked.updates = {std::move(scan->downloads), std::move(answers)};
                             return checked;
                         },

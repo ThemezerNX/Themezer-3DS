@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <charconv>
 #include <jansson.h>
+#include <map>
 #include <memory>
 
 // updatedAt is in milliseconds, past 32 bits
@@ -137,125 +138,37 @@ std::vector<Download> findDownloads(FileSystem& sd, Kind kind)
     {
         if (entry.isDirectory || entry.size == 0)
             continue;
-        if (auto id = ids::themezerDownloadId(entry.name, prefixOf(kind)))
-            downloads.push_back({kind, entry.name, std::move(*id), entry.size});
+        auto id = ids::themezerDownloadId(entry.name, prefixOf(kind));
+        if (!id)
+            continue;
+        std::optional<int64_t> version;
+        if (auto file = sd.open(pathOf(kind, entry.name), OpenMode::Read))
+            version = archiveVersion(std::shared_ptr<Reader>(std::move(*file)));
+        downloads.push_back({kind, entry.name, std::move(*id), entry.size, version});
     }
     return downloads;
 }
 
-bool Versions::Less::operator()(std::string_view a, std::string_view b) const
+std::optional<int64_t> archiveVersion(std::shared_ptr<Reader> archive)
 {
-    return path::compareIgnoreCase(a, b) < 0;
+    const auto zip = ZipArchive::open(std::move(archive));
+    if (!zip)
+        return std::nullopt;
+    std::optional<int64_t> newest;
+    for (const ZipEntry& entry : zip->entries())
+        if (const auto time = dosTimeToUnixMs(entry.dosDate, entry.dosTime); time && (!newest || *time > *newest))
+            newest = time;
+    if (!newest)
+        return std::nullopt;
+    return *newest + 2000;
 }
 
-Versions Versions::parse(std::string_view text)
-{
-    Versions versions;
-    while (!text.empty())
-    {
-        const size_t end = std::min(text.find('\n'), text.size());
-        const std::string_view line = text.substr(0, end);
-        text.remove_prefix(std::min(end + 1, text.size()));
-        const size_t tab = line.find('\t');
-        if (tab == std::string_view::npos || tab + 1 == line.size())
-            continue;
-        int64_t version = 0;
-        const auto [at, error] = std::from_chars(line.data(), line.data() + tab, version);
-        if (error == std::errc() && at == line.data() + tab && validVersion(version))
-            versions.versions_[std::string(line.substr(tab + 1))] = version;
-    }
-    return versions;
-}
-
-std::string Versions::text() const
-{
-    std::string out;
-    for (const auto& [path, version] : versions_)
-        out += std::to_string(version) + '\t' + path + '\n';
-    return out;
-}
-
-Versions Versions::load(FileSystem& sd, std::string_view path)
-{
-    auto bytes = sd.readFile(path, 4 * 1024 * 1024);
-    if (!bytes)
-    {
-        Versions versions;
-        if (bytes.error().code != Errc::NotFound)
-            versions.unreadable_ = bytes.error();
-        return versions;
-    }
-    return parse(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
-}
-
-Expected<void> Versions::save(FileSystem& sd, std::string_view path)
-{
-    if (unreadable_)
-        return fail(*unreadable_);
-    if (!changed_)
-        return {};
-    const std::string out = text();
-    TZ_CHECK(sd.createDirectories(path::parent(path)));
-    TZ_CHECK(sd.writeFile(path, ByteSpan(reinterpret_cast<const uint8_t*>(out.data()), out.size())));
-    changed_ = false;
-    return {};
-}
-
-void Versions::prune(FileSystem& sd)
-{
-    std::erase_if(versions_, [&](const auto& entry) {
-        auto file = sd.stat(entry.first);
-        const bool gone = !file && file.error().code == Errc::NotFound;
-        changed_ = changed_ || gone;
-        return gone;
-    });
-}
-
-std::optional<int64_t> Versions::get(std::string_view path) const
-{
-    const auto at = versions_.find(path);
-    return at == versions_.end() ? std::nullopt : std::optional<int64_t>(at->second);
-}
-
-void Versions::set(std::string_view path, int64_t version)
-{
-    // the newline and the tab would break the line
-    if (path.find_first_of("\n\t") != std::string_view::npos || !validVersion(version))
-        return;
-    const auto at = versions_.find(path);
-    if (at != versions_.end() && at->second == version)
-        return;
-    if (at != versions_.end())
-        versions_.erase(at);
-    versions_.emplace(std::string(path), version);
-    changed_ = true;
-}
-
-void Versions::erase(std::string_view path)
-{
-    const auto at = versions_.find(path);
-    if (at == versions_.end())
-        return;
-    versions_.erase(at);
-    changed_ = true;
-}
-
-void Versions::move(std::string_view from, std::string_view to)
-{
-    const auto version = get(from);
-    erase(from);
-    if (version)
-        set(to, *version);
-    else
-        erase(to);
-}
-
-std::vector<Query> queries(std::span<const Download> downloads, const Versions& versions)
+std::vector<Query> queries(std::span<const Download> downloads)
 {
     std::vector<Query> out;
     for (const Download& download : downloads)
     {
-        const auto version = versions.get(pathOf(download.kind, download.fileName));
+        const auto version = download.version;
         auto same = std::ranges::find_if(out, [&](const Query& query) {
             return query.kind == download.kind && path::equalsIgnoreCase(query.id, download.id);
         });
@@ -345,19 +258,8 @@ const Answer* answerFor(std::span<const Answer> answers, std::span<const Downloa
     return download ? answerFor(answers, *download) : nullptr;
 }
 
-void baseline(Versions& versions, std::span<const Download> downloads, std::span<const Answer> answers)
-{
-    for (const Download& download : downloads)
-    {
-        const Answer* answer = answerFor(answers, download);
-        const std::string path = pathOf(download.kind, download.fileName);
-        if (answer && !answer->newer && !versions.get(path))
-            versions.set(path, answer->updatedAt);
-    }
-}
-
 size_t rename(FileSystem& sd, Kind kind, std::vector<Download>& downloads, std::span<const Answer> answers,
-              Versions& versions, const CancelToken& token)
+              const CancelToken& token)
 {
     const auto entries = sd.list(folderOf(kind));
     if (!entries || token.cancelled())
@@ -408,7 +310,6 @@ size_t rename(FileSystem& sd, Kind kind, std::vector<Download>& downloads, std::
         const auto occupied = sd.stat(target);
         if (occupied || occupied.error().code != Errc::NotFound || token.cancelled() || !sd.rename(source, target))
             continue;
-        versions.move(source, target);
         download->fileName = name;
         ++renamed;
     }
@@ -445,7 +346,7 @@ bool holdsKind(std::shared_ptr<Reader> archive, Kind kind)
 }
 
 Expected<Updated> install(FileSystem& sd, const Answer& answer, std::span<const Download> downloads,
-                          std::span<const Answer> answers, Bytes archive, Versions& versions)
+                          std::span<const Answer> answers, Bytes archive)
 {
     const Kind kind = answer.kind;
     auto reader = std::make_shared<MemoryReader>(std::move(archive));
@@ -499,7 +400,6 @@ Expected<Updated> install(FileSystem& sd, const Answer& answer, std::span<const 
     }
     if (replace)
         (void)sd.removeFile(old);
-    versions.set(target, answer.updatedAt);
 
     // then the item's other copies, now that the new one is in
     Updated updated{target, {}};
@@ -521,7 +421,6 @@ Expected<Updated> install(FileSystem& sd, const Answer& answer, std::span<const 
         }
         if (!holdsKindAt(sd, copy, kind) || !sd.removeFile(copy))
             continue;
-        versions.erase(copy);
         updated.deleted.push_back(copy);
     }
     return updated;
