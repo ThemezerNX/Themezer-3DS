@@ -54,9 +54,15 @@ void QrView::start()
     openAt_ = osGetTime() + kOpenDelayMs;
 }
 
+QrCamera QrView::chosenCamera()
+{
+    return usableQrCamera(App::get().config().qrCamera, QrScanner::hasOuterLeftCamera());
+}
+
 void QrView::open()
 {
-    auto scanner = QrScanner::start();
+    camera_ = chosenCamera();
+    auto scanner = QrScanner::start(camera_);
     if (scanner)
         scanner_ = std::move(*scanner);
     else
@@ -105,6 +111,13 @@ std::optional<std::string> QrView::update()
     }
     if (!scanner_)
         return std::nullopt;
+    // the camera was changed in the settings: this one goes off, and the new one opens after it
+    if (camera_ != chosenCamera())
+    {
+        stop();
+        start();
+        return std::nullopt;
+    }
     if (auto failure = scanner_->failure())
     {
         showProblem(*failure);

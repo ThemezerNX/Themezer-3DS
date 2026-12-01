@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/io.hpp"
+#include "core/qr_camera.hpp"
 #include "domain/library.hpp"
 #include "services/catalog.hpp"
 
@@ -45,6 +46,7 @@ struct Config
     library::Sort themeSort = library::Sort::Name;
     library::Sort splashSort = library::Sort::Name;
     library::Sort badgeSort = library::Sort::Name;
+    QrCamera qrCamera = QrCamera::OuterRight;
     int lastTab = 0;
 
     // Missing or broken settings keep their defaults.

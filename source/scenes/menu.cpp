@@ -12,6 +12,7 @@
 #include "gfx/text.hpp"
 #include "scenes/download.hpp"
 #include "scenes/errors.hpp"
+#include "services/qr.hpp"
 #include "services/updater.hpp"
 #include "sys/audio.hpp"
 #include "sys/sfx.hpp"
@@ -243,11 +244,13 @@ public:
             const Row& row = rows_[index];
             const float middle = y + h / 2;
             float right = x + w - 18;
-            if (row.setting == Setting::BrowseSource)
+            if (row.setting == Setting::BrowseSource || row.setting == Setting::Camera)
             {
-                // a choice: the site, on the right
-                icon(Icon::Globe, x + 18, std::round(middle - metric::kIcon / 2), metric::kIcon, color::kPrimaryLight);
-                right -= drawText(catalog::sourceName(config.browseSource), right,
+                // a choice, on the right: the site, or the camera
+                const bool site = row.setting == Setting::BrowseSource;
+                icon(site ? Icon::Globe : Icon::Qr, x + 18, std::round(middle - metric::kIcon / 2), metric::kIcon,
+                     color::kPrimaryLight);
+                right -= drawText(site ? catalog::sourceName(config.browseSource) : cameraName(config), right,
                                   textTop(middle, metric::kTextNormal), metric::kTextNormal, color::kPrimaryLight,
                                   Align::Right) +
                          12;
@@ -278,6 +281,7 @@ private:
         Sounds,
         BrowseSource,
         CheckForUpdates,
+        Camera,
     };
 
     struct Row
@@ -287,13 +291,28 @@ private:
         const char* detail;
     };
 
-    const std::array<Row, 5> rows_{{
+    const std::array<Row, 6> rows_{{
         {Setting::BackgroundMusic, tr("Background music"), tr("Themezer's own tune while you browse")},
         {Setting::PreviewMusic, tr("Music in previews"), tr("A theme's music plays with its preview")},
         {Setting::Sounds, tr("Sounds"), tr("A sound as you move, open and choose")},
         {Setting::BrowseSource, tr("Browse"), tr("Or SELECT on the globe tab")},
         {Setting::CheckForUpdates, tr("Check for updates"), tr("When the app starts, it looks for a new version")},
+        {Setting::Camera, tr("Scanner camera"), tr("The camera that reads QR codes")},
     }};
+
+    static const char* cameraName(const Config& config)
+    {
+        switch (usableQrCamera(config.qrCamera, QrScanner::hasOuterLeftCamera()))
+        {
+        case tz::QrCamera::OuterLeft:
+            return tr("Outer left");
+        case tz::QrCamera::Inner:
+            return tr("Inner");
+        case tz::QrCamera::OuterRight:
+            break;
+        }
+        return tr("Outer right");
+    }
 
     static bool isOn(const Config& config, Setting setting)
     {
@@ -308,6 +327,7 @@ private:
         case Setting::CheckForUpdates:
             return config.checkForUpdates;
         case Setting::BrowseSource:
+        case Setting::Camera:
             break;
         }
         return false;
@@ -341,6 +361,9 @@ private:
             break;
         case Setting::CheckForUpdates:
             config.checkForUpdates = !config.checkForUpdates;
+            break;
+        case Setting::Camera:
+            config.qrCamera = nextQrCamera(config.qrCamera, QrScanner::hasOuterLeftCamera());
             break;
         }
     }

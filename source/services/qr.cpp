@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Themezer-3DS contributors
 
-// Two threads. The camera thread takes the outer camera's frames as they come, 30 a second, and keeps the newest for
+// Two threads. The camera thread takes the chosen camera's frames as they come, 30 a second, and keeps the newest for
 // latestFrame(); the decode thread looks for a QR code in the middle of one of them with ZXing-cpp, up to ten times a
 // second.
 
@@ -54,6 +54,18 @@ constexpr int kStopPolls = 500;
 // The camera driver, started by the first scanner and kept until the app ends. An Old 3DS took 0.1 s to start it the
 // first time, but 1.2 s when it had stopped it shortly before, and 0.6 s to stop it.
 std::atomic<bool> driverStarted{false};
+
+// The camera driver's names for a camera: what to turn on, and the port its pictures come through (the outer right and
+// the inner camera share one, so only one of them is on at a time).
+u32 selectOf(QrCamera camera)
+{
+    return camera == QrCamera::OuterLeft ? SELECT_OUT2 : camera == QrCamera::Inner ? SELECT_IN1 : SELECT_OUT1;
+}
+
+u32 portOf(QrCamera camera)
+{
+    return camera == QrCamera::OuterLeft ? PORT_CAM2 : PORT_CAM1;
+}
 
 // Logs a camera call that failed; true if it worked.
 bool check(Result result, const char* what)
@@ -108,6 +120,7 @@ bool isPadding(char c)
 
 struct QrScanner::Impl
 {
+    explicit Impl(QrCamera camera) : select(selectOf(camera)), port(portOf(camera)) {}
     ~Impl();
 
     Expected<void> open();
@@ -124,6 +137,10 @@ struct QrScanner::Impl
     void decode();
     // Waits up to timeoutNs for the stop signal; true once it is given.
     bool stopping(s64 timeoutNs) const;
+
+    // The camera: what CAMU_Activate and the settings take, and the port its pictures come through.
+    const u32 select;
+    const u32 port;
 
     // Sticky, so that both threads see it.
     Handle stopEvent = 0;
@@ -234,7 +251,7 @@ bool QrScanner::Impl::captureFrames()
     int filling = 0; // the DMA buffer the camera writes to
 
     bool capturing = configureCamera(bufferError, transferUnit) && receiveInto(received, dma[filling], transferUnit) &&
-                     check(CAMU_StartCapture(PORT_CAM1), "start capturing");
+                     check(CAMU_StartCapture(port), "start capturing");
     while (capturing)
     {
         s32 index = -1;
@@ -260,18 +277,18 @@ bool QrScanner::Impl::captureFrames()
             // The next transfer wasn't set up in time, the port's buffer overflowed and capturing stopped: start
             // again. Clearing the event matters only if the camera module made it sticky.
             svcClearEvent(bufferError);
-            CAMU_ClearBuffer(PORT_CAM1);
+            CAMU_ClearBuffer(port);
             capturing = receiveInto(received, dma[filling], transferUnit) &&
-                        check(CAMU_StartCapture(PORT_CAM1), "restart capturing");
+                        check(CAMU_StartCapture(port), "restart capturing");
         }
     }
 
     // Off again, after the frame in flight, so that nothing is being written when the buffers are freed.
-    CAMU_StopCapture(PORT_CAM1);
+    CAMU_StopCapture(port);
     bool busy = true;
-    for (int i = 0; i < kStopPolls && R_SUCCEEDED(CAMU_IsBusy(&busy, PORT_CAM1)) && busy; ++i)
+    for (int i = 0; i < kStopPolls && R_SUCCEEDED(CAMU_IsBusy(&busy, port)) && busy; ++i)
         sleepMs(1);
-    CAMU_ClearBuffer(PORT_CAM1);
+    CAMU_ClearBuffer(port);
     CAMU_Activate(SELECT_NONE);
     if (received)
         svcCloseHandle(received);
@@ -282,25 +299,25 @@ bool QrScanner::Impl::captureFrames()
 
 bool QrScanner::Impl::configureCamera(Handle& bufferError, s16& transferUnit)
 {
-    // The whole picture, in the GPU's RGB565. The outer camera's pictures come upright and unmirrored, rows from the
-    // top, as latestFrame() promises.
-    if (!check(CAMU_SetSize(SELECT_OUT1, SIZE_VGA, CONTEXT_A), "set the picture size") ||
-        !check(CAMU_SetOutputFormat(SELECT_OUT1, OUTPUT_RGB_565, CONTEXT_A), "set the picture format"))
+    // The whole picture, in the GPU's RGB565, rows from the top as latestFrame() promises. The inner camera's picture
+    // may be mirrored or upside down: ZXing-cpp reads QR codes either way, so it isn't turned for the decoder.
+    if (!check(CAMU_SetSize(select, SIZE_VGA, CONTEXT_A), "set the picture size") ||
+        !check(CAMU_SetOutputFormat(select, OUTPUT_RGB_565, CONTEXT_A), "set the picture format"))
         return false;
 
     // Picture quality: worth asking for, not worth giving up over. Letter mode as PKSM and Universal-Updater set it:
     // what it changes isn't documented, and the settings after it may replace part of it.
-    check(CAMU_SetPhotoMode(SELECT_OUT1, PHOTO_MODE_LETTER), "set the photo mode");
-    check(CAMU_SetFrameRate(SELECT_OUT1, FRAME_RATE_30), "set the frame rate");
-    check(CAMU_SetNoiseFilter(SELECT_OUT1, true), "turn on the noise filter");
-    check(CAMU_SetAutoExposure(SELECT_OUT1, true), "turn on auto exposure");
-    check(CAMU_SetAutoWhiteBalance(SELECT_OUT1, true), "turn on auto white balance");
+    check(CAMU_SetPhotoMode(select, PHOTO_MODE_LETTER), "set the photo mode");
+    check(CAMU_SetFrameRate(select, FRAME_RATE_30), "set the frame rate");
+    check(CAMU_SetNoiseFilter(select, true), "turn on the noise filter");
+    check(CAMU_SetAutoExposure(select, true), "turn on auto exposure");
+    check(CAMU_SetAutoWhiteBalance(select, true), "turn on auto white balance");
     // a little sharpening: crisper module edges make a code's corners easier to find
-    check(CAMU_SetSharpness(SELECT_OUT1, 1), "set the sharpness");
+    check(CAMU_SetSharpness(select, 1), "set the sharpness");
 
-    if (!check(CAMU_Activate(SELECT_OUT1), "turn on the camera"))
+    if (!check(CAMU_Activate(select), "turn on the camera"))
         return false;
-    if (!check(CAMU_GetBufferErrorInterruptEvent(&bufferError, PORT_CAM1), "get the buffer error event"))
+    if (!check(CAMU_GetBufferErrorInterruptEvent(&bufferError, port), "get the buffer error event"))
     {
         bufferError = 0; // not a handle when the call failed
         return false;
@@ -308,7 +325,7 @@ bool QrScanner::Impl::configureCamera(Handle& bufferError, s16& transferUnit)
 
     // Whole pictures, moved in the biggest pieces the port allows.
     u32 maxBytes = 0;
-    if (!check(CAMU_SetTrimming(PORT_CAM1, false), "turn off trimming") ||
+    if (!check(CAMU_SetTrimming(port, false), "turn off trimming") ||
         !check(CAMU_GetMaxBytes(&maxBytes, kWidth, kHeight), "get the transfer size"))
         return false;
     // CAMU_SetReceiving takes it as an s16
@@ -318,14 +335,14 @@ bool QrScanner::Impl::configureCamera(Handle& bufferError, s16& transferUnit)
         return false;
     }
     transferUnit = static_cast<s16>(maxBytes);
-    return check(CAMU_SetTransferBytes(PORT_CAM1, maxBytes, kWidth, kHeight), "set the transfer size") &&
-           check(CAMU_ClearBuffer(PORT_CAM1), "clear the camera buffer");
+    return check(CAMU_SetTransferBytes(port, maxBytes, kWidth, kHeight), "set the transfer size") &&
+           check(CAMU_ClearBuffer(port), "clear the camera buffer");
 }
 
 // Sets up the transfer of the next frame into buffer.
 bool QrScanner::Impl::receiveInto(Handle& received, uint16_t* buffer, s16 transferUnit)
 {
-    if (check(CAMU_SetReceiving(&received, buffer, PORT_CAM1, kFrameBytes, transferUnit), "receive a frame"))
+    if (check(CAMU_SetReceiving(&received, buffer, port, kFrameBytes, transferUnit), "receive a frame"))
         return true;
     received = 0; // not a handle when the call failed
     return false;
@@ -381,9 +398,10 @@ bool QrScanner::Impl::stopping(s64 timeoutNs) const
     return R_DESCRIPTION(svcWaitSynchronization(stopEvent, timeoutNs)) != RD_TIMEOUT;
 }
 
-Expected<std::unique_ptr<QrScanner>> QrScanner::start()
+Expected<std::unique_ptr<QrScanner>> QrScanner::start(QrCamera camera)
 {
-    auto impl = std::make_unique<Impl>();
+    LOG_INFO("qr: using the %s camera", qrCameraKey(camera));
+    auto impl = std::make_unique<Impl>(camera);
     TZ_CHECK(impl->open());
     return std::unique_ptr<QrScanner>(new QrScanner(std::move(impl)));
 }
@@ -404,6 +422,16 @@ bool QrScanner::latestFrame(std::vector<uint16_t>& frame)
     std::memcpy(frame.data(), impl_->latest.get(), kFrameBytes);
     impl_->framesShown = impl_->frames;
     return true;
+}
+
+bool QrScanner::hasOuterLeftCamera()
+{
+    // the model doesn't change, so cfg:u is asked once; when it won't say, the camera stays hidden
+    static const bool has = [] {
+        u8 model = 0;
+        return R_SUCCEEDED(CFGU_GetSystemModel(&model)) && model != CFG_MODEL_2DS && model != CFG_MODEL_N2DSXL;
+    }();
+    return has;
 }
 
 void QrScanner::stopDriver()

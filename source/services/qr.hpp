@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Themezer-3DS contributors
 
-// Scanning QR codes with the outer camera.
+// Scanning QR codes with one of the console's cameras.
 
 #pragma once
 
+#include "core/qr_camera.hpp"
 #include "core/result.hpp"
 
 #include <cstdint>
@@ -24,10 +25,12 @@ public:
     static constexpr int kWidth = 640;
     static constexpr int kHeight = 480;
 
-    // Starts the outer camera, and looks for QR codes in its pictures, on threads of their own: the camera takes a
+    // Starts the camera, and looks for QR codes in its pictures, on threads of their own: the camera takes a
     // while to start and to stop, so neither holds up the caller. Fails only when out of memory; the camera's own
     // errors come from failure().
-    static Expected<std::unique_ptr<QrScanner>> start();
+    static Expected<std::unique_ptr<QrScanner>> start(QrCamera camera);
+    // Whether the console has the second outer camera: the 2DS and 2DS XL don't.
+    static bool hasOuterLeftCamera();
     ~QrScanner(); // stops the camera, waiting for it unless stopped() already
 
     // Why the camera didn't start, once it's known: Busy when the camera is in use, NotAllowed when the camera

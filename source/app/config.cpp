@@ -109,6 +109,8 @@ Config Config::load(FileSystem& sd)
         config.browseSource = catalog::parseSource(source).value_or(config.browseSource);
     if (const char* order = json_string_value(json_object_get(root, "browseSort")))
         config.browseOrder = catalog::parseOrder(order).value_or(config.browseOrder);
+    if (const char* camera = json_string_value(json_object_get(root, "qrCamera")))
+        config.qrCamera = parseQrCamera(camera).value_or(config.qrCamera);
     // the names the app used before this version
     readBool(root, "Background Music", config.backgroundMusic);
     readBool(root, "Check For Updates", config.checkForUpdates);
@@ -133,6 +135,7 @@ Expected<void> Config::save(FileSystem& sd) const
     json_object_set_new(root, "themeSort", json_string(sortName(themeSort)));
     json_object_set_new(root, "splashSort", json_string(sortName(splashSort)));
     json_object_set_new(root, "badgeSort", json_string(sortName(badgeSort)));
+    json_object_set_new(root, "qrCamera", json_string(qrCameraKey(qrCamera)));
     json_object_set_new(root, "lastTab", json_integer(lastTab));
     char* text = json_dumps(root, JSON_INDENT(2) | JSON_SORT_KEYS);
     json_decref(root);

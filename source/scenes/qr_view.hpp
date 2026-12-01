@@ -16,7 +16,7 @@
 namespace tz::scenes
 {
 
-// The QR code tab: the outer camera on the top screen, read until it sees a QR code; on the bottom screen what to do,
+// The QR code tab: the camera chosen in the settings on the top screen, read until it sees a QR code; on the bottom screen what to do,
 // and a field to type an item's ID instead, for when the camera can't read the code.
 class QrView
 {
@@ -47,10 +47,12 @@ public:
     void drawBottom(float top, float bottom);
 
 private:
+    static QrCamera chosenCamera();
     void open();
     void showProblem(const Error& error);
 
     std::unique_ptr<QrScanner> scanner_;
+    QrCamera camera_ = QrCamera::OuterRight; // the one scanner_ uses
     // stopped, until its threads have turned the camera off; another opens only after it
     std::unique_ptr<QrScanner> closing_;
     // start() was asked: the camera opens in an update() from openAt_ (osGetTime), once the tab is on screen
