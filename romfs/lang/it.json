@@ -52,12 +52,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "Trovane nella sezione Themezer o metti cartelle o zip di PNG in /Badges.",
   "Nothing found for \"{}\"": "Nessun risultato per \"{}\"",
   "Try other words, or B to see everything.": "Prova altre parole, o B per vedere tutto.",
+  "Update": "",
   "Search the SD card": "Cerca nella scheda SD",
   "By name or author": "Per nome o autore",
   "Now: \"{}\"": "Attuale: \"{}\"",
   "Sort": "Ordina",
   "Now: {}": "Attuale: {}",
   "Search": "Cerca",
+  "Themezer has a newer version": "",
   "Install {} badge sets": [
     "Installa {} set di spille",
     "Installa {} set di spille"
@@ -174,6 +176,17 @@
   "{} is saved": "{} è salvato",
   "{}\nInstall your badges from the Badges tab.": "{}\nInstalla le tue spille dalla sezione Spille.",
   "OK": "OK",
+  "Updating {}": "",
+  "Updating from Themezer": "",
+  "{} of {}: {}": "",
+  "{} items are updated": [
+    "",
+    ""
+  ],
+  "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
+    "",
+    ""
+  ],
   "It isn't there": "Non si trova",
   "A file the app needs is missing from the SD card.": "Sulla scheda SD manca un file di cui l'app ha bisogno.",
   "Something's wrong with a file": "C'è un problema con un file",
@@ -300,13 +313,19 @@
   "Back": "Indietro",
   "Version {} is available": "La versione {} è disponibile",
   "This copy can't update itself. Download the new version from {}.": "Questa copia non può aggiornarsi da sola. Scarica la nuova versione da {}.",
+  "You have version {}": "Hai la versione {}",
+  "Version {}": "Versione {}",
   "Updating to version {}": "Aggiornamento alla versione {}",
   "Downloading and installing": "Download e installazione",
   "Version {} is installed": "La versione {} è installata",
   "It starts the next time you open the app.": "Parte la prossima volta che apri l'app.",
   "Close the app": "Chiudi l'app",
+  "Update {} items from Themezer": [
+    "",
+    ""
+  ],
+  "Themezer has newer versions of your downloads": "",
   "Update to version {}": "Aggiorna alla versione {}",
-  "You have version {}": "Hai la versione {}",
   "Settings": "Impostazioni",
   "About Themezer-3DS": "Info su Themezer-3DS",
   "Version, credits and licenses": "Versione, crediti e licenze",
@@ -321,7 +340,6 @@
   "Check for updates": "Cerca aggiornamenti",
   "When the app starts, it looks for a new version": "All'avvio l'app cerca una nuova versione",
   "Change": "Cambia",
-  "Version {}": "Versione {}",
   "Inspired by Anemone3DS. Free software under the GNU General Public License, version 3 or later, with ABSOLUTELY NO WARRANTY. You may share and change it under that license. Source code: github.com/ThemezerNX/Themezer-3DS": "Ispirata ad Anemone3DS. Software libero sotto la GNU General Public License, versione 3 o successiva, SENZA ALCUNA GARANZIA. Puoi condividerla e modificarla secondo quella licenza. Codice sorgente: github.com/ThemezerNX/Themezer-3DS",
   "Credits and licenses": "Crediti e licenze",
   "Themezer-3DS is made by Themezer, inspired by Anemone3DS by Alex Taber (astronautlevel2) and the Anemone3DS contributors: LiquidFenrir, daedreth, helloman892, ZetaDesigns, KennLDN, Wizzrobes, saibotu, TurtleP, FrozenChen, luigoalma, uyuiyu, GreatWizard, joel16, thedax, Wryyyong, and the translators cooolgamer, iveurne, Tristanabs and Angelpro09_xd. Thank you.": "Themezer-3DS è creata da Themezer, ispirata ad Anemone3DS di Alex Taber (astronautlevel2) e dei collaboratori di Anemone3DS: LiquidFenrir, daedreth, helloman892, ZetaDesigns, KennLDN, Wizzrobes, saibotu, TurtleP, FrozenChen, luigoalma, uyuiyu, GreatWizard, joel16, thedax, Wryyyong, e dei traduttori cooolgamer, iveurne, Tristanabs e Angelpro09_xd. Grazie.",

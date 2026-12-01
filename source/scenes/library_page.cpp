@@ -14,6 +14,7 @@
 #include "gfx/draw.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/text.hpp"
+#include "scenes/download.hpp"
 #include "scenes/errors.hpp"
 #include "scenes/frame.hpp"
 #include "scenes/install.hpp"
@@ -666,6 +667,14 @@ void LibraryPage::drawTop()
     drawDetails(*entry);
 }
 
+const updates::Answer* LibraryPage::newerItemOf(const Entry& entry) const
+{
+    if (!entry.item.source.zip)
+        return nullptr;
+    return App::get().newerItemOf(kind_ == library::Kind::Theme ? updates::Kind::Themes : updates::Kind::Splashes,
+                                  entry.item.source.fileName);
+}
+
 const char* LibraryPage::statusOf(const Entry& entry) const
 {
     if (kind_ == library::Kind::Theme)
@@ -779,6 +788,8 @@ void LibraryPage::drawRow(int index, float x, float y, float w, float h)
     float right = x + w - row::kRight;
     if (const char* status = statusOf(entry))
         right = row::status(Icon::Check, status, accent().light, right, y, h);
+    if (newerItemOf(entry))
+        right = row::status(Icon::Update, tr("Update"), color::kTextDim, right, y, h);
     if (kind_ == library::Kind::Theme && item.info && item.info->hasMusic)
         right = row::mark(Icon::Music, color::kTextFaint, right, y, h);
 
@@ -819,6 +830,9 @@ void LibraryPage::openActions()
     const uint64_t key = entry->key;
     const library::Info* info = entry->item.info ? &*entry->item.info : nullptr;
     std::vector<ui::Action> actions;
+    if (const updates::Answer* newer = newerItemOf(*entry))
+        actions.push_back({Icon::Update, tr("Update"), tr("Themezer has a newer version"), true, false,
+                           [item = *newer] { updateItems({item}); }});
 
     if (kind_ == library::Kind::Theme)
     {

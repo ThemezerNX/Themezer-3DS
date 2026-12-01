@@ -9,6 +9,7 @@
 #include "gfx/draw.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/text.hpp"
+#include "scenes/download.hpp"
 #include "scenes/errors.hpp"
 #include "scenes/frame.hpp"
 #include "scenes/menu.hpp"
@@ -421,8 +422,10 @@ void BadgesPage::drawBottom(float top, float bottom)
         if (!atlas_.draw(set.key, x + row::kIconX, row::iconTop(y, h), row::kIconSize, set.included ? 1.0f : 0.35f))
             row::placeholder(x, y, h, set.source.loose() ? Icon::Images : Icon::Badge);
         // whether it goes in with the next install
-        const float right = row::mark(set.included ? Icon::SquareCheck : Icon::Square,
-                                      set.included ? accent().light : color::kTextFaint, x + w - row::kRight, y, h);
+        float right = row::mark(set.included ? Icon::SquareCheck : Icon::Square,
+                                set.included ? accent().light : color::kTextFaint, x + w - row::kRight, y, h);
+        if (newerItemOf(set))
+            right = row::status(Icon::Update, tr("Update"), color::kTextDim, right, y, h);
         row::lines(set.source.name, detailOf(set), x, y, h, right, !set.included);
     }, {}, [this](float x, float y, float w, float h, bool down) { row::highlight(x, y, w, h, down, accent().solid); });
 }
@@ -515,6 +518,13 @@ void BadgesPage::chooseSort()
     openChoice(tr("Sort"), std::move(options));
 }
 
+const updates::Answer* BadgesPage::newerItemOf(const Set& set) const
+{
+    if (set.source.zipPath.empty())
+        return nullptr;
+    return App::get().newerItemOf(updates::Kind::Badges, path::filename(set.source.zipPath));
+}
+
 void BadgesPage::openActions()
 {
     Set* set = selected();
@@ -522,6 +532,9 @@ void BadgesPage::openActions()
         return;
     const uint64_t key = set->key;
     std::vector<ui::Action> actions;
+    if (const updates::Answer* newer = newerItemOf(*set))
+        actions.push_back({Icon::Update, tr("Update"), tr("Themezer has a newer version"), true, false,
+                           [item = *newer] { updateItems({item}); }});
     actions.push_back({Icon::Install, trn("Install {} badge set", "Install {} badge sets", includedCount()), {},
                        includedCount() > 0, false, [this] { install(); }});
     actions.push_back({set->included ? Icon::Square : Icon::SquareCheck,

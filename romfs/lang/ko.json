@@ -50,12 +50,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "Themezer 탭에서 찾거나, PNG 폴더나 ZIP을 /Badges에 넣으세요.",
   "Nothing found for \"{}\"": "\"{}\"에 대한 결과가 없어요",
   "Try other words, or B to see everything.": "다른 단어로 찾거나, B를 눌러 전체를 보세요.",
+  "Update": "",
   "Search the SD card": "SD 카드 검색",
   "By name or author": "이름 또는 제작자로",
   "Now: \"{}\"": "현재: \"{}\"",
   "Sort": "정렬",
   "Now: {}": "현재: {}",
   "Search": "검색",
+  "Themezer has a newer version": "",
   "Install {} badge sets": [
     "배지 세트 {}개 설치"
   ],
@@ -166,6 +168,15 @@
   "{} is saved": "{} 저장 완료",
   "{}\nInstall your badges from the Badges tab.": "{}\n배지는 '배지' 탭에서 설치하세요.",
   "OK": "확인",
+  "Updating {}": "",
+  "Updating from Themezer": "",
+  "{} of {}: {}": "",
+  "{} items are updated": [
+    ""
+  ],
+  "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
+    ""
+  ],
   "It isn't there": "찾을 수 없어요",
   "A file the app needs is missing from the SD card.": "앱에 필요한 파일이 SD 카드에 없어요.",
   "Something's wrong with a file": "파일에 문제가 있어요",
@@ -291,13 +302,18 @@
   "Back": "뒤로",
   "Version {} is available": "버전 {} 업데이트가 있어요",
   "This copy can't update itself. Download the new version from {}.": "이 앱은 스스로 업데이트할 수 없어요. 새 버전은 {}에서 다운로드하세요.",
+  "You have version {}": "현재 버전: {}",
+  "Version {}": "버전 {}",
   "Updating to version {}": "버전 {} 업데이트 중",
   "Downloading and installing": "다운로드 및 설치 중",
   "Version {} is installed": "버전 {} 설치 완료",
   "It starts the next time you open the app.": "다음에 앱을 열면 새 버전으로 시작돼요.",
   "Close the app": "앱 종료",
+  "Update {} items from Themezer": [
+    ""
+  ],
+  "Themezer has newer versions of your downloads": "",
   "Update to version {}": "버전 {} 업데이트",
-  "You have version {}": "현재 버전: {}",
   "Settings": "설정",
   "About Themezer-3DS": "Themezer-3DS 정보",
   "Version, credits and licenses": "버전, 크레딧, 라이선스",
@@ -312,7 +328,6 @@
   "Check for updates": "업데이트 확인",
   "When the app starts, it looks for a new version": "앱을 시작할 때 새 버전을 확인해요",
   "Change": "변경",
-  "Version {}": "버전 {}",
   "Inspired by Anemone3DS. Free software under the GNU General Public License, version 3 or later, with ABSOLUTELY NO WARRANTY. You may share and change it under that license. Source code: github.com/ThemezerNX/Themezer-3DS": "Anemone3DS에서 영감을 받았습니다. GNU General Public License 버전 3 이상에 따른 자유 소프트웨어이며, 어떠한 보증도 전혀 제공하지 않습니다. 이 라이선스에 따라 공유하고 수정할 수 있습니다. 소스 코드: github.com/ThemezerNX/Themezer-3DS",
   "Credits and licenses": "크레딧 및 라이선스",
   "Themezer-3DS is made by Themezer, inspired by Anemone3DS by Alex Taber (astronautlevel2) and the Anemone3DS contributors: LiquidFenrir, daedreth, helloman892, ZetaDesigns, KennLDN, Wizzrobes, saibotu, TurtleP, FrozenChen, luigoalma, uyuiyu, GreatWizard, joel16, thedax, Wryyyong, and the translators cooolgamer, iveurne, Tristanabs and Angelpro09_xd. Thank you.": "Themezer-3DS는 Themezer가 만들었고, Alex Taber(astronautlevel2)의 Anemone3DS와 Anemone3DS 기여자인 LiquidFenrir, daedreth, helloman892, ZetaDesigns, KennLDN, Wizzrobes, saibotu, TurtleP, FrozenChen, luigoalma, uyuiyu, GreatWizard, joel16, thedax, Wryyyong, 그리고 번역가 cooolgamer, iveurne, Tristanabs, Angelpro09_xd에게서 영감을 받았어요. 고맙습니다.",

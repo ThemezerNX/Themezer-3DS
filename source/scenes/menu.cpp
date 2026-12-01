@@ -10,6 +10,7 @@
 #include "gfx/draw.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/text.hpp"
+#include "scenes/download.hpp"
 #include "scenes/errors.hpp"
 #include "services/updater.hpp"
 #include "sys/audio.hpp"
@@ -171,6 +172,10 @@ void startUpdate(const update::Release& copy, update::InstallKind kind, const ch
 void openMenu(std::vector<ui::Action> pageActions)
 {
     std::vector<ui::Action> actions = std::move(pageActions);
+    if (auto newer = App::get().newerItems(); !newer.empty())
+        actions.push_back({Icon::Update, trn("Update {} item from Themezer", "Update {} items from Themezer", newer.size()),
+                           tr("Themezer has newer versions of your downloads"), true, false,
+                           [newer = std::move(newer)] { updateItems(newer); }});
     if (const auto& release = App::get().availableUpdate())
         actions.push_back({Icon::Update, trf("Update to version {}", release->version),
                            trf("You have version {}", APP_VERSION), true, false, [] { installUpdate(); }});

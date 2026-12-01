@@ -4,6 +4,7 @@
 #include "scenes/download.hpp"
 
 #include "app/app.hpp"
+#include "app/config.hpp"
 #include "app/strings.hpp"
 #include "core/path.hpp"
 #include "core/zip.hpp"
@@ -142,8 +143,20 @@ Expected<std::optional<DirEntry>> existingDownload(FileSystem& sd, const Fetched
     return std::nullopt;
 }
 
+// A file saved anew, not as an update: the version the item update check knew of it no longer holds; the next check
+// gives it its first.
+Expected<void> forgetVersion(FileSystem& sd, const std::string& path)
+{
+    auto versions = updates::Versions::load(sd, kItemVersionsPath);
+    versions.erase(path);
+    if (auto saved = versions.save(sd, kItemVersionsPath); !saved)
+        log::writeError("item versions", saved.error());
+    return {};
+}
+
 void finish(const Saved& saved, const std::function<void(Saved)>& done)
 {
+    App::get().downloadSaved(saved.path);
     App::get().folderChanged(appFolderFor(saved.kind));
     done(saved);
 }
@@ -165,7 +178,8 @@ void askToReplace(const Saved& saved, std::shared_ptr<MemoryReader> unsaved, uin
                          const DirEntry current = TZ_TRY(sd.stat(saved.path));
                          if (current.isDirectory || current.size != originalSize)
                              return fail(Errc::Busy, "the download changed while asking to replace it");
-                         return saveFile(sd, saved.path, unsaved->bytes(), true);
+                         TZ_CHECK(saveFile(sd, saved.path, unsaved->bytes(), true));
+                         return forgetVersion(sd, saved.path);
                      },
                      [saved, done](Expected<void> replaced) {
                          if (!replaced)
@@ -283,6 +297,7 @@ void save(const Fetched& fetched, std::function<void(Saved)> done)
             if (existing)
                 return existing;
             TZ_CHECK(saveFile(sd, fetched.saved.path, fetched.unsaved->bytes(), false));
+            TZ_CHECK(forgetVersion(sd, fetched.saved.path));
             return std::nullopt;
         },
         [fetched, done](Expected<std::optional<DirEntry>> result) {
@@ -409,6 +424,108 @@ void badgesSaved(const Saved& saved, const std::string& name)
                                             trf("{}\nInstall your badges from the Badges tab.", saved.path),
                                             std::vector<ui::DialogButton>{{tr("OK"), nullptr}});
     sfx::play(sfx::Sound::Done);
+}
+
+void updateItems(std::vector<updates::Answer> items)
+{
+    if (items.empty())
+        return;
+    // Themezer allows 140 downloads an hour from one address, the user's other downloads included
+    constexpr size_t kMaxUpdatesPerRun = 100;
+    const size_t left = items.size() > kMaxUpdatesPerRun ? items.size() - kMaxUpdatesPerRun : 0;
+    items.resize(std::min(items.size(), kMaxUpdatesPerRun));
+    struct Result
+    {
+        std::vector<std::string> updated; // the items' IDs
+        bool kinds[std::size(updates::kKinds)] = {};
+        size_t failed = 0;
+        std::optional<Error> firstError;
+        bool limited = false; // Themezer said to wait
+        bool cancelled = false;
+    };
+    const App::ItemUpdates known = App::get().itemUpdates();
+    App::get().scenes().push(ui::ProgressOverlay::start<Result>(
+        {items.size() == 1 ? trf("Updating {}", items[0].name) : tr("Updating from Themezer"), Lane::Io, true, false,
+         gfx::color::kPrimary},
+        [items, known](ui::TaskProgress& task, const CancelToken& token) {
+            Result result;
+            FileSystem& sd = App::get().sd();
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                const updates::Answer& item = items[i];
+                if (token.cancelled())
+                {
+                    result.cancelled = true;
+                    break;
+                }
+                task.setStatus(trf("{} of {}: {}", std::to_string(i + 1), std::to_string(items.size()), item.name));
+                task.download.received = 0;
+                task.download.total = 0;
+                net::Request request;
+                request.url = item.downloadUrl; // marked as an update's: not counted
+                request.accept = {"application/zip", "application/x-zip-compressed", "application/octet-stream"};
+                request.maxSize = kMaxDownload;
+                request.cancel = &token;
+                request.progress = &task.download;
+                std::unique_ptr<net::Client> client = net::takeClient();
+                Expected<net::Response> got = client->get(request);
+                net::giveBack(std::move(client));
+                if (!got)
+                {
+                    if (got.error().code == Errc::Cancelled)
+                    {
+                        result.cancelled = true;
+                        break;
+                    }
+                    if (got.error().code == Errc::Http && got.error().system == 429)
+                    {
+                        result.limited = true;
+                        break;
+                    }
+                    if (!result.firstError)
+                        result.firstError = got.error();
+                    ++result.failed;
+                    continue;
+                }
+                auto versions = updates::Versions::load(sd, kItemVersionsPath);
+                auto updated = updates::install(sd, item, known.downloads, known.answers, std::move(got->body), versions);
+                if (!updated)
+                {
+                    log::writeError("item update", updated.error());
+                    if (!result.firstError)
+                        result.firstError = updated.error();
+                    ++result.failed;
+                    continue;
+                }
+                LOG_INFO("item update: %s %s in %s", updates::kindName(item.kind), item.id.c_str(), updated->path.c_str());
+                for (const std::string& deleted : updated->deleted)
+                    LOG_INFO("item update: deleted %s, a copy of %s", deleted.c_str(), item.id.c_str());
+                if (auto saved = versions.save(sd, kItemVersionsPath); !saved)
+                    log::writeError("item versions", saved.error());
+                result.updated.push_back(item.id);
+                result.kinds[static_cast<size_t>(item.kind)] = true;
+            }
+            return result;
+        },
+        [left, total = items.size()](Result result) {
+            App::get().itemsUpdated(result.updated);
+            for (updates::Kind kind : updates::kKinds)
+                if (result.kinds[static_cast<size_t>(kind)])
+                    App::get().folderChanged(kind == updates::Kind::Themes     ? App::Folder::Themes
+                                             : kind == updates::Kind::Splashes ? App::Folder::Splashes
+                                                                               : App::Folder::Badges);
+            const size_t notDone = total - result.updated.size() + left;
+            if (result.limited || (left && !result.cancelled && !result.failed))
+                showError({trn("{} item is updated", "{} items are updated", result.updated.size()),
+                           trn("Themezer takes a limited number of downloads an hour. Update the {} other in an hour.",
+                               "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.",
+                               notDone)});
+            else if (result.failed)
+                showError(downloadError(*result.firstError));
+            else if (!result.updated.empty())
+                ui::toast(trn("{} item is updated", "{} items are updated", result.updated.size()),
+                          ui::ToastKind::Success);
+        }));
 }
 
 } // namespace tz::scenes

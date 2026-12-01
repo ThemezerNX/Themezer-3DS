@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "domain/item_updates.hpp"
 #include "domain/library.hpp"
 #include "gfx/icon_atlas.hpp"
 #include "scenes/page.hpp"
@@ -104,6 +105,8 @@ private:
     void removeSplash();
     void saveInstalled();
 
+    // The newer item on Themezer an entry's zip is a copy of, by the item update check; nullptr when there's none.
+    const updates::Answer* newerItemOf(const Entry& entry) const;
     // "In use" and the like, for what the HOME Menu (or Luma) has now; nullptr when it isn't.
     const char* statusOf(const Entry& entry) const;
     void drawRow(int index, float x, float y, float w, float h);

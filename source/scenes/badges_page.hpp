@@ -4,6 +4,7 @@
 #pragma once
 
 #include "domain/badges.hpp"
+#include "domain/item_updates.hpp"
 #include "gfx/icon_atlas.hpp"
 #include "scenes/page.hpp"
 #include "scenes/badge_preview.hpp"
@@ -57,6 +58,8 @@ private:
     void load();
     void readInstalledCount();
     void openActions();
+    // The newer item on Themezer a set's zip is a copy of, by the item update check; nullptr when there's none.
+    const updates::Answer* newerItemOf(const Set& set) const;
     void install();
     void openPreview(const Set& set);
     BadgePreviewSource previewOf(const Set& set);

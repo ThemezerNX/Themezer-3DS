@@ -50,12 +50,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "在 Themezer 标签页中查找，或将 PNG 文件夹或 ZIP 放入 /Badges。",
   "Nothing found for \"{}\"": "没有找到\"{}\"",
   "Try other words, or B to see everything.": "换个关键词试试，或按 B 查看全部。",
+  "Update": "",
   "Search the SD card": "搜索SD卡",
   "By name or author": "按名称或作者",
   "Now: \"{}\"": "当前：\"{}\"",
   "Sort": "排序",
   "Now: {}": "当前：{}",
   "Search": "搜索",
+  "Themezer has a newer version": "",
   "Install {} badge sets": [
     "安装 {} 个徽章集"
   ],
@@ -166,6 +168,15 @@
   "{} is saved": "{} 已保存",
   "{}\nInstall your badges from the Badges tab.": "{}\n请在\"徽章\"标签页中安装徽章。",
   "OK": "确定",
+  "Updating {}": "",
+  "Updating from Themezer": "",
+  "{} of {}: {}": "",
+  "{} items are updated": [
+    ""
+  ],
+  "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
+    ""
+  ],
   "It isn't there": "找不到文件",
   "A file the app needs is missing from the SD card.": "SD卡中缺少应用所需的文件。",
   "Something's wrong with a file": "文件有问题",
@@ -291,13 +302,18 @@
   "Back": "返回",
   "Version {} is available": "有新版本 {}",
   "This copy can't update itself. Download the new version from {}.": "此副本无法自行更新。请从 {} 下载新版本。",
+  "You have version {}": "当前版本：{}",
+  "Version {}": "版本 {}",
   "Updating to version {}": "正在更新到版本 {}",
   "Downloading and installing": "正在下载并安装",
   "Version {} is installed": "版本 {} 已安装",
   "It starts the next time you open the app.": "下次打开应用时将使用新版本。",
   "Close the app": "关闭应用",
+  "Update {} items from Themezer": [
+    ""
+  ],
+  "Themezer has newer versions of your downloads": "",
   "Update to version {}": "更新到版本 {}",
-  "You have version {}": "当前版本：{}",
   "Settings": "设置",
   "About Themezer-3DS": "关于 Themezer-3DS",
   "Version, credits and licenses": "版本、致谢与许可证",
@@ -312,7 +328,6 @@
   "Check for updates": "检查更新",
   "When the app starts, it looks for a new version": "应用启动时检查是否有新版本",
   "Change": "更改",
-  "Version {}": "版本 {}",
   "Inspired by Anemone3DS. Free software under the GNU General Public License, version 3 or later, with ABSOLUTELY NO WARRANTY. You may share and change it under that license. Source code: github.com/ThemezerNX/Themezer-3DS": "灵感来自 Anemone3DS。本软件是依据 GNU General Public License 第 3 版或更高版本发布的自由软件，绝对不提供任何担保。你可以在该许可证下分享和修改它。源代码：github.com/ThemezerNX/Themezer-3DS",
   "Credits and licenses": "致谢与许可证",
   "Themezer-3DS is made by Themezer, inspired by Anemone3DS by Alex Taber (astronautlevel2) and the Anemone3DS contributors: LiquidFenrir, daedreth, helloman892, ZetaDesigns, KennLDN, Wizzrobes, saibotu, TurtleP, FrozenChen, luigoalma, uyuiyu, GreatWizard, joel16, thedax, Wryyyong, and the translators cooolgamer, iveurne, Tristanabs and Angelpro09_xd. Thank you.": "Themezer-3DS 由 Themezer 制作，灵感来自 Alex Taber（astronautlevel2）的 Anemone3DS，以及 Anemone3DS 的贡献者：LiquidFenrir、daedreth、helloman892、ZetaDesigns、KennLDN、Wizzrobes、saibotu、TurtleP、FrozenChen、luigoalma、uyuiyu、GreatWizard、joel16、thedax、Wryyyong，还有翻译者 cooolgamer、iveurne、Tristanabs 和 Angelpro09_xd。谢谢大家。",
