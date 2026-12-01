@@ -238,6 +238,20 @@ void fetch(std::string url, std::string title, std::string name, std::string fal
                 const std::string safe = path::sanitizeFilename(chosen.empty() ? "download" : chosen);
                 filename = std::string(path::stem(safe)) + ".zip";
             }
+            // A scanned link's name has only the canonical ID. Ask for the legacy one too, so that an older download
+            // named by it ("(Themezer-F8)") is found. Without an answer, the canonical ID alone is checked.
+            if (!fetched.id.canonical.empty() && id.canonical.empty())
+            {
+                task.setStatus(tr("Asking Themezer"));
+                std::unique_ptr<net::Client> lookupClient = net::takeClient();
+                auto found = themezer::findById(*lookupClient, fetched.id.canonical, token);
+                net::giveBack(std::move(lookupClient));
+                if (found && found->kind == catalogKindFor(fetched.saved.kind) && found->item.hasCanonicalId &&
+                    found->item.id == fetched.id.canonical)
+                    fetched.id.legacy = std::move(found->item.legacyId);
+                else if (!found && found.error().code == Errc::Cancelled)
+                    return fail(found.error());
+            }
             fetched.saved.path = path::join(folder, filename);
             fetched.saved.size = reader->size();
             fetched.unsaved = std::move(reader);

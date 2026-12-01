@@ -24,8 +24,13 @@ TEST(download_migration_renames_zip_without_changing_it)
     CHECK(!sd.hasFile(oldName));
     REQUIRE(sd.hasFile(newName));
     CHECK_EQ(sd.data(newName), archive);
-    CHECK(library::findLegacyDownloads(sd, "/Themes", "T").empty());
+    // a bare tag is asked about too, in case it is a legacy ID; the canonical one keeps its name
+    const auto again = library::findLegacyDownloads(sd, "/Themes", "T");
+    REQUIRE(again.size() == 1);
+    CHECK_EQ(again[0].id, "T1F02E");
+    CHECK_EQ(library::migrateLegacyDownloads(sd, "/Themes", again, {{"T1F02E", "1F02E"}}, {}), 0u);
     CHECK_EQ(library::migrateLegacyDownloads(sd, "/Themes", downloads, ids, {}), 0u);
+    CHECK(sd.hasFile(newName));
 }
 
 TEST(download_migration_renames_splashes_and_badge_sets)
@@ -130,4 +135,38 @@ TEST(download_migration_keeps_a_badge_sets_zip_with_its_folder)
     REQUIRE(badges.size() == 1);
     CHECK_EQ(library::migrateLegacyDownloads(sd, "/Badges", badges, {{"BS22", "2D22"}}, {}), 0u);
     CHECK(sd.hasFile(zip));
+}
+
+// The live case: "Galaxy Alpha v1", id 1A2D6, legacyHexId F8 (see item_ids_match_live_legacy_id).
+TEST(download_migration_renames_live_legacy_ids_to_canonical)
+{
+    const Bytes archive = test::storedZip({{"Galaxy/body_LZ.bin", test::themeBody(1)}});
+    const std::map<std::string, std::string> answered{{"TF8", "1A2D6"}}; // /id/TF8's "id"
+    for (const std::string oldName : {"/Themes/Galaxy Alpha v1 by Jaludex (Themezer-TF8).zip",
+                                      "/Themes/Galaxy Alpha v1 by Jaludex (Themezer-F8).zip"})
+    {
+        test::MemoryFs sd;
+        sd.put(oldName, archive);
+        const auto downloads = library::findLegacyDownloads(sd, "/Themes", "T");
+        REQUIRE(downloads.size() == 1);
+        CHECK_EQ(downloads[0].id, "TF8");
+        CHECK_EQ(library::migrateLegacyDownloads(sd, "/Themes", downloads, answered, {}), 1u);
+        CHECK(!sd.hasFile(oldName));
+        REQUIRE(sd.hasFile("/Themes/Galaxy Alpha v1 by Jaludex (Themezer-1A2D6).zip"));
+        CHECK_EQ(sd.data("/Themes/Galaxy Alpha v1 by Jaludex (Themezer-1A2D6).zip"), archive);
+    }
+}
+
+// The owner's card: the old download and the copy the QR scan saved beside it. Both are the item, so both stay.
+TEST(download_migration_keeps_both_copies_of_a_legacy_item)
+{
+    test::MemoryFs sd;
+    const Bytes archive = test::storedZip({{"Galaxy/body_LZ.bin", test::themeBody(1)}});
+    sd.put("/Themes/Galaxy Alpha v1 by Jaludex (Themezer-F8).zip", archive);
+    sd.put("/Themes/Galaxy Alpha v1 Theme by Jaludex (Themezer-1A2D6).zip", archive);
+    const auto downloads = library::findLegacyDownloads(sd, "/Themes", "T");
+    CHECK_EQ(library::migrateLegacyDownloads(sd, "/Themes", downloads, {{"TF8", "1A2D6"}, {"T1A2D6", "1A2D6"}}, {}),
+             0u);
+    CHECK(sd.hasFile("/Themes/Galaxy Alpha v1 by Jaludex (Themezer-F8).zip"));
+    CHECK(sd.hasFile("/Themes/Galaxy Alpha v1 Theme by Jaludex (Themezer-1A2D6).zip"));
 }

@@ -179,8 +179,12 @@ TEST(item_ids_legacy_themezer_download)
          {".Mario (Themezer-T34).zip", "Folder/Mario (Themezer-T34).zip", "Mario (Themezer-T34).zip.part",
           "Mario (Themezer-T34).txt", "Mario (Themezer-T34) (Themezer-T56).zip", "Mario (Themezer-T34) (Themezer-).zip",
           "Mario (Themezer-T34) (Themezer-56).zip", "Mario (Themezer-S34).zip", "Mario (Themezer-P34).zip",
-          "Mario (Themezer-L34).zip", "Mario (Themezer-RQ1W2E).zip", "Mario (Themezer-34).zip", "Mario (234).zip"})
+          "Mario (Themezer-L34).zip", "Mario (Themezer-RQ1W2E).zip", "Mario (234).zip"})
         CHECK(!ids::legacyThemezerDownloadId(name, "T"));
+    // a bare tag is asked about with the folder's prefix, which a legacy ID needs
+    CHECK_EQ(ids::legacyThemezerDownloadId("Mario by x (Themezer-f8).zip", "T").value_or(""), std::string("TF8"));
+    CHECK_EQ(ids::legacyThemezerDownloadId("Boot by x (Themezer-F8).zip", "S").value_or(""), std::string("SF8"));
+    CHECK_EQ(ids::legacyThemezerDownloadId("Set by x (Themezer-F8).zip", "BS").value_or(""), std::string("BSF8"));
     CHECK(!ids::legacyThemezerDownloadId("Mario (Themezer-P34).zip", "P"));
 
     CHECK_EQ(ids::canonicalThemezerDownloadName("Mario (themezer-t34) (2).ZIP", "1ed69"),
@@ -201,12 +205,16 @@ TEST(item_ids_matches_themezer_download)
     CHECK(ids::matchesThemezerDownload("Old name (Themezer-T34).zip", "1ED69", "34", "T"));
     CHECK(ids::matchesThemezerDownload("Old name (Themezer-BSAB).zip", "1ED69", "ab", "BS"));
     for (const char* name :
-         {"Old name (Themezer-34).zip", "Old name (Themezer-S34).zip", "Old name (Themezer-T34).zip.part",
+         {"Old name (Themezer-S34).zip", "Old name (Themezer-T34).zip.part",
           "Old name (Themezer-RQ1W2E).zip", "Old name (234).zip", "Old name (Themezer-T56) (Themezer-T34).zip",
           "Old name (Themezer-T34) (Themezer-T56).zip", "Old name (Themezer-T34) (Themezer-1ED69).zip",
           "Old name (Themezer-1ED69) (Themezer-T34).zip"})
         CHECK(!ids::matchesThemezerDownload(name, "1ED69", "34", "T"));
     CHECK(!ids::matchesThemezerDownload("Old name (Themezer-T34).zip", "", "34", "T"));
+    // a bare legacy ID, as Themezer named 3DS downloads before 2026-07-31
+    CHECK(ids::matchesThemezerDownload("Old name (Themezer-34).zip", "1ED69", "34", "T"));
+    CHECK(!ids::matchesThemezerDownload("Old name (Themezer-34).zip", "1ED69", "", "T"));
+    CHECK(!ids::matchesThemezerDownload("Old name (Themezer-35).zip", "1ED69", "34", "T"));
 }
 
 // Released 1.2.x took a ThemePlaza "(12345)" file for the Themezer item 12345. catalog::isDownloadOf() checks a
@@ -291,4 +299,29 @@ TEST(item_ids_match_live_app_v1)
     CHECK(ids::matchesThemezerDownload("Mario Theme by x (Themezer-T34).zip", "25401", "34", "T"));
     CHECK(ids::matchesThemezerDownload("Mario Theme by x (Themezer-T25401).zip", "25401", "34", "T"));
     CHECK(!ids::matchesThemezerDownload("Mario Theme by x (Themezer-T34).zip", "25401", "", "T"));
+}
+
+// Live app/v1 (2026-12-01): "Galaxy Alpha v1" by Jaludex is id/hexId 1A2D6 with legacyHexId F8. /id/TF8 and /id/1A2D6
+// answer it, /id/F8 is a 404. Before 2026-07-31 Themezer named it "Galaxy Alpha v1 by Jaludex (Themezer-F8).zip".
+TEST(item_ids_match_live_legacy_id)
+{
+    for (const char* name :
+         {"Galaxy Alpha v1 by Jaludex (Themezer-F8).zip", "Galaxy Alpha v1 by Jaludex (Themezer-f8) (2).zip",
+          "Galaxy Alpha v1 Theme by Jaludex (Themezer-TF8).zip", "Galaxy Alpha v1 Theme by Jaludex (Themezer-1A2D6).zip",
+          "Galaxy Alpha v1 Theme by Jaludex (Themezer-T1A2D6).zip"})
+        CHECK(ids::matchesThemezerDownload(name, "1A2D6", "F8", "T"));
+    // another kind's prefix, another legacy ID, or ThemePlaza's number (F8 is 248) is another item
+    for (const char* name : {"Galaxy Alpha v1 by Jaludex (Themezer-SF8).zip", "Galaxy Alpha v1 by Jaludex (Themezer-F9).zip",
+                             "Galaxy Alpha v1 by Jaludex (248).zip", "Galaxy Alpha v1 by Jaludex (F8).zip"})
+        CHECK(!ids::matchesThemezerDownload(name, "1A2D6", "F8", "T"));
+    CHECK(!ids::fileNameHasId("Galaxy Alpha v1 by Jaludex (Themezer-F8)", ids::Site::ThemePlaza, "248"));
+    // the migration asks about both names as TF8 and takes the new name's ID from the answer, never from the file
+    CHECK_EQ(ids::legacyThemezerDownloadId("Galaxy Alpha v1 by Jaludex (Themezer-F8).zip", "T").value_or(""),
+             std::string("TF8"));
+    CHECK_EQ(ids::legacyThemezerDownloadId("Galaxy Alpha v1 by Jaludex (Themezer-TF8).zip", "T").value_or(""),
+             std::string("TF8"));
+    CHECK_EQ(ids::canonicalThemezerDownloadName("Galaxy Alpha v1 by Jaludex (Themezer-F8).zip", "1A2D6"),
+             std::string("Galaxy Alpha v1 by Jaludex (Themezer-1A2D6).zip"));
+    CHECK_EQ(ids::canonicalThemezerDownloadName("Galaxy Alpha v1 by Jaludex (Themezer-TF8).zip", "1A2D6"),
+             std::string("Galaxy Alpha v1 by Jaludex (Themezer-1A2D6).zip"));
 }

@@ -271,7 +271,11 @@ std::string normalizeThemezerZipFilename(std::string_view fileName, std::string_
 std::optional<std::string> legacyThemezerDownloadId(std::string_view fileName, std::string_view prefix)
 {
     auto tag = themezerDownloadTag(fileName);
-    if (!tag || !is3dsPrefix(prefix) || !tag->id.starts_with(prefix))
+    if (!tag || !is3dsPrefix(prefix))
+        return std::nullopt;
+    if (themezerPublishedId(tag->id))
+        return std::string(prefix) + tag->id;
+    if (!tag->id.starts_with(prefix) || !legacyThemezerPublishedId(tag->id))
         return std::nullopt;
     return std::move(tag->id);
 }
@@ -280,7 +284,9 @@ std::string canonicalThemezerDownloadName(std::string_view fileName, std::string
 {
     const auto tag = themezerDownloadTag(fileName);
     const auto canonical = themezerPublishedId(canonicalId);
-    if (!tag || !canonical || !(tag->id.starts_with('T') || tag->id.starts_with('S') || tag->id.starts_with("BS")))
+    if (!tag || !canonical || tag->id == *canonical ||
+        !(themezerPublishedId(tag->id) || tag->id.starts_with('T') || tag->id.starts_with('S') ||
+          tag->id.starts_with("BS")))
         return {};
     const auto stem = zipStem(fileName);
     const auto head = stem.substr(0, tag->start);
@@ -301,7 +307,7 @@ bool matchesThemezerDownload(std::string_view fileName, std::string_view canonic
     const auto tag = idInFileName(stem);
     if (!canonical || !tag || tag->site != Site::Themezer || hasOtherThemezerTag(stem, tag->start))
         return false;
-    if (tag->id == *canonical)
+    if (tag->id == *canonical || (!legacyId.empty() && path::equalsIgnoreCase(tag->id, legacyId)))
         return true;
     if (!is3dsPrefix(prefix) || !tag->id.starts_with(prefix))
         return false;

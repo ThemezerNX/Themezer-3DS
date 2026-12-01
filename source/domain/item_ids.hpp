@@ -55,14 +55,17 @@ std::optional<IdInName> idInFileName(std::string_view fileName);
 // A supplied canonical ID replaces any existing Themezer tag.
 std::string normalizeThemezerZipFilename(std::string_view fileName, std::string_view canonicalId = {});
 
-// Recognizes a legacy Themezer ZIP for this 3DS folder's kind ("T", "S" or "BS").
+// The ID to ask Themezer about for a ZIP in this 3DS folder ("T", "S" or "BS"): its prefixed ID ("TF8"), or for a bare
+// one, the folder's prefix and it ("(Themezer-F8)" gives "TF8"). Before 2026-07-31 Themezer named 3DS downloads
+// "<name> by <author> (Themezer-<legacy hex>)", and only a prefixed lookup resolves a legacy ID.
 std::optional<std::string> legacyThemezerDownloadId(std::string_view fileName, std::string_view prefix);
 
-// Replaces a legacy ZIP's tag with its confirmed canonical ID, preserving the rest of its name when it fits.
-// Returns an empty string if the ZIP or canonical ID cannot be identified.
+// Replaces a ZIP's prefixed or bare tag with its confirmed canonical ID, preserving the rest of its name when it fits.
+// Returns an empty string if the ZIP or canonical ID cannot be identified, or the tag is the canonical ID already.
 std::string canonicalThemezerDownloadName(std::string_view fileName, std::string_view canonicalId);
 
-// Matches a published Themezer ZIP by canonical ID, or a prefixed ID for its kind and known alias.
+// Matches a published Themezer ZIP by its canonical or legacy ID, bare or with its kind's prefix. Legacy IDs are unique
+// within a kind and lower than every canonical ID, so neither ever names another item of the kind.
 bool matchesThemezerDownload(std::string_view fileName, std::string_view canonicalId, std::string_view legacyId,
                              std::string_view prefix);
 
