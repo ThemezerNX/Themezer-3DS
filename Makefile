@@ -229,11 +229,11 @@ $(CIA): $(ELF) $(BUILD)/banner.bnr $(BUILD)/icon.icn $(META)/app.rsf $(META)/log
 #---------------------------------------------------------------------------------
 HOST_CXX      ?= c++
 HOST_CC       ?= cc
-# libpng and zlib for the computer: from pkg-config, or Homebrew's prefix
-HOST_PKG      := $(shell pkg-config --cflags --libs libpng zlib 2>/dev/null)
+# libpng, zlib and jansson for the computer: from pkg-config, or Homebrew's prefix
+HOST_PKG      := $(shell pkg-config --cflags --libs libpng zlib jansson 2>/dev/null)
 ifeq ($(strip $(HOST_PKG)),)
   HOST_PREFIX := $(firstword $(wildcard /opt/homebrew /usr/local))
-  HOST_PKG    := -I$(HOST_PREFIX)/include -L$(HOST_PREFIX)/lib -lpng -lz
+  HOST_PKG    := -I$(HOST_PREFIX)/include -L$(HOST_PREFIX)/lib -lpng -lz -ljansson
 endif
 HOST_CXXFLAGS := -std=c++23 -g -O1 -Wall -Wextra -Wno-missing-field-initializers \
                  -fsanitize=address,undefined -Isource -Itests

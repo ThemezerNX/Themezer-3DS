@@ -21,10 +21,8 @@ constexpr const char* kBadgeBackupFolder = TZ_APP_FOLDER "/badge-backup";
 constexpr const char* kBadgeExportFolder = TZ_APP_FOLDER "/Badge exports";
 // there once the HOME Menu's badges were saved as sets in /Badges, the first time the badges page opened
 constexpr const char* kBadgesSavedMarker = TZ_APP_FOLDER "/badges-saved";
-// there once every Themezer download with a prefixed or legacy ID that Themezer could answer for was renamed to its
-// canonical ID (or had nothing to rename). "-2": 1.3.0-dev+de981ee wrote "downloads-renamed" without looking at bare
-// legacy IDs ("(Themezer-F8)"), so its cards need another pass.
-constexpr const char* kDownloadsRenamedMarker = TZ_APP_FOLDER "/downloads-renamed-2";
+// the version of each Themezer download, for the item update check (see domain/item_updates.hpp)
+constexpr const char* kItemVersionsPath = TZ_APP_FOLDER "/item-versions.txt";
 // A download installed without being kept: written here, installed, and removed again (also when the app starts, for
 // one an install that didn't finish left). Not in a folder the library reads.
 constexpr const char* kInstallOncePath = TZ_APP_FOLDER "/download.zip";

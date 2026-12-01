@@ -8,8 +8,11 @@
 //     "thumbHash", "downloadUrl", "audioUrl", "filename" } ] }
 //   GET <api>/id/<ID>
 //   { "kind": "themes" | "splashes" | "badges", "item": { ...as in a page } }, or 404
+//   POST <api>/updates (see domain/item_updates.hpp)
 
 #pragma once
+
+#include "domain/item_updates.hpp"
 
 #include "services/catalog.hpp"
 
@@ -37,8 +40,9 @@ struct Found
 Expected<Found> parseLookup(ByteSpan json);
 Expected<Found> findById(net::Client& client, std::string_view id, const CancelToken& cancel);
 
-// Confirms that a prefixed ID from an SD archive names a published item of this kind.
-Expected<std::string> canonicalIdForLegacyDownload(net::Client& client, catalog::Kind kind, std::string_view id,
-                                                   const CancelToken& cancel);
+// Asks app/v1's update check about the SD card's downloads (see domain/item_updates.hpp), kMaxItemsPerCheck at a
+// time. The first request that fails fails the check, as half an answer would pass for the whole.
+Expected<std::vector<updates::Answer>> checkUpdates(net::Client& client, std::span<const updates::Query> queries,
+                                                    const CancelToken& cancel);
 
 } // namespace tz::themezer

@@ -55,17 +55,14 @@ std::optional<IdInName> idInFileName(std::string_view fileName);
 // A supplied canonical ID replaces any existing Themezer tag.
 std::string normalizeThemezerZipFilename(std::string_view fileName, std::string_view canonicalId = {});
 
-// The ID to ask Themezer about for a ZIP in this 3DS folder ("T", "S" or "BS"): its prefixed ID ("TF8"), or for a bare
-// one, the folder's prefix and it ("(Themezer-F8)" gives "TF8"). Before 2026-07-31 Themezer named 3DS downloads
-// "<name> by <author> (Themezer-<legacy hex>)", and only a prefixed lookup resolves a legacy ID.
-std::optional<std::string> legacyThemezerDownloadId(std::string_view fileName, std::string_view prefix);
+// The Themezer ID a ZIP in this 3DS folder ("T", "S" or "BS") carries, as its name writes it: bare ("1A2D6", or a
+// legacy "F8": before 2026-07-31 Themezer named 3DS downloads "<name> by <author> (Themezer-<legacy hex>)"), or with
+// this kind's prefix ("T1A2D6", "TF8"). Not a hidden or non-ZIP file, nor one whose name has two Themezer tags.
+std::optional<std::string> themezerDownloadId(std::string_view fileName, std::string_view prefix);
 
-// Replaces a ZIP's prefixed or bare tag with its confirmed canonical ID, preserving the rest of its name when it fits.
-// Returns an empty string if the ZIP or canonical ID cannot be identified, or the tag is the canonical ID already.
-std::string canonicalThemezerDownloadName(std::string_view fileName, std::string_view canonicalId);
-
-// Matches a published Themezer ZIP by its canonical or legacy ID, bare or with its kind's prefix. Legacy IDs are unique
-// within a kind and lower than every canonical ID, so neither ever names another item of the kind.
+// Matches a published Themezer ZIP by its canonical or legacy ID, bare or with its kind's prefix: for marks and for
+// finding a download to replace, never for deleting (item updates prove a copy by Themezer's answer). Legacy IDs are
+// unique within a kind and were all lower than the first canonical one.
 bool matchesThemezerDownload(std::string_view fileName, std::string_view canonicalId, std::string_view legacyId,
                              std::string_view prefix);
 

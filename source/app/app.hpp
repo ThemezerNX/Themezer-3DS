@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app/config.hpp"
+#include "domain/item_updates.hpp"
 #include "domain/report.hpp"
 #include "domain/themes.hpp"
 #include "services/updater.hpp"
@@ -69,6 +70,22 @@ public:
     void folderChanged(Folder folder) { ++folderGenerations_[static_cast<size_t>(folder)]; }
     uint32_t folderGeneration(Folder folder) const { return folderGenerations_[static_cast<size_t>(folder)]; }
 
+    // Themezer's answers about the SD card's downloads, from the item update check at the start; empty until then.
+    struct ItemUpdates
+    {
+        std::vector<updates::Download> downloads;
+        std::vector<updates::Answer> answers;
+    };
+    const ItemUpdates& itemUpdates() const { return itemUpdates_; }
+    // The newer item a file in the kind's folder is a copy of, or nullptr.
+    const updates::Answer* newerItemOf(updates::Kind kind, std::string_view fileName) const;
+    // Each newer item once, with a file on the SD card.
+    std::vector<updates::Answer> newerItems() const;
+    // Items updated: no longer newer.
+    void itemsUpdated(const std::vector<std::string>& ids);
+    // A file of a download saved anew, not as an update: whatever was known of it no longer holds.
+    void downloadSaved(std::string_view path);
+
     struct Status
     {
         int battery = 5; // 0..5
@@ -86,7 +103,7 @@ private:
     void shutdown();
     void openHomeStorage();
     void checkForUpdates();
-    void migrateDownloadNames();
+    void checkItemUpdates();
     void updateHome();
     void updateStatus();
     void offerLastSession();
@@ -116,6 +133,7 @@ private:
     Status status_;
     u64 nextStatus_ = 0;
     uint32_t folderGenerations_[3] = {};
+    ItemUpdates itemUpdates_;
 };
 
 } // namespace tz

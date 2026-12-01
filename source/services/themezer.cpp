@@ -7,6 +7,7 @@
 #include "domain/item_ids.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <jansson.h>
 #include <limits>
 #include <memory>
@@ -238,18 +239,26 @@ Expected<Found> findById(net::Client& client, std::string_view id, const CancelT
     return lookup(client, id, cancel, true);
 }
 
-Expected<std::string> canonicalIdForLegacyDownload(net::Client& client, Kind kind, std::string_view id,
-                                                   const CancelToken& cancel)
+Expected<std::vector<updates::Answer>> checkUpdates(net::Client& client, std::span<const updates::Query> queries,
+                                                    const CancelToken& cancel)
 {
-    const auto suffix = ids::legacyThemezerPublishedId(id);
-    if (!suffix || !id.starts_with(catalog::themezerPrefix(kind)))
-        return fail(Errc::NotFound, std::string(id));
-
-    const Found found = TZ_TRY(lookup(client, id, cancel, false));
-    if (found.kind != kind || !found.item.hasCanonicalId ||
-        (*suffix != found.item.id && *suffix != found.item.legacyId))
-        return fail(Errc::NotFound, std::string(id));
-    return found.item.id;
+    std::vector<updates::Answer> answers;
+    for (size_t at = 0; at < queries.size(); at += updates::kMaxItemsPerCheck)
+    {
+        const auto batch = queries.subspan(at, std::min(updates::kMaxItemsPerCheck, queries.size() - at));
+        net::Request request;
+        request.url = std::string(kApiUrl) + "/updates";
+        request.accept = {"application/json"};
+        // about 0.7 KB an answer
+        request.maxSize = 512 * 1024;
+        request.cancel = &cancel;
+        const net::Response response =
+            TZ_TRY(client.post(std::move(request), updates::requestBody(batch), "application/json"));
+        auto parsed = TZ_TRY(updates::parseAnswers(std::string_view(
+            reinterpret_cast<const char*>(response.body.data()), response.body.size())));
+        std::ranges::move(parsed, std::back_inserter(answers));
+    }
+    return answers;
 }
 
 } // namespace tz::themezer

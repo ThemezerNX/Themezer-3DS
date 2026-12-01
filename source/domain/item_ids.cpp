@@ -268,33 +268,15 @@ std::string normalizeThemezerZipFilename(std::string_view fileName, std::string_
     return path::sanitizeFilename(stem, kMaxFilenameBytes - kZipExtension.size()) + std::string(kZipExtension);
 }
 
-std::optional<std::string> legacyThemezerDownloadId(std::string_view fileName, std::string_view prefix)
+std::optional<std::string> themezerDownloadId(std::string_view fileName, std::string_view prefix)
 {
     auto tag = themezerDownloadTag(fileName);
     if (!tag || !is3dsPrefix(prefix))
         return std::nullopt;
-    if (themezerPublishedId(tag->id))
-        return std::string(prefix) + tag->id;
-    if (!tag->id.starts_with(prefix) || !legacyThemezerPublishedId(tag->id))
-        return std::nullopt;
-    return std::move(tag->id);
-}
-
-std::string canonicalThemezerDownloadName(std::string_view fileName, std::string_view canonicalId)
-{
-    const auto tag = themezerDownloadTag(fileName);
-    const auto canonical = themezerPublishedId(canonicalId);
-    if (!tag || !canonical || tag->id == *canonical ||
-        !(themezerPublishedId(tag->id) || tag->id.starts_with('T') || tag->id.starts_with('S') ||
-          tag->id.starts_with("BS")))
-        return {};
-    const auto stem = zipStem(fileName);
-    const auto head = stem.substr(0, tag->start);
-    const auto tail = stem.substr(tag->end);
-    std::string suffix = themezerTag(*canonical);
-    if (head.size() + suffix.size() + tail.size() + kZipExtension.size() <= kMaxFilenameBytes)
-        return std::string(head) + suffix + std::string(tail) + std::string(kZipExtension);
-    return fitZipName(head, std::move(suffix), tail);
+    if (themezerPublishedId(tag->id) ||
+        (tag->id.starts_with(prefix) && legacyThemezerPublishedId(tag->id)))
+        return std::move(tag->id);
+    return std::nullopt;
 }
 
 bool matchesThemezerDownload(std::string_view fileName, std::string_view canonicalId, std::string_view legacyId,
