@@ -52,14 +52,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "Encuéntralos en la pestaña de Themezer o pon carpetas o zips de PNG en /Badges.",
   "Nothing found for \"{}\"": "Nada encontrado para \"{}\"",
   "Try other words, or B to see everything.": "Prueba otras palabras, o pulsa B para verlo todo.",
-  "Update": "",
+  "Update": "Actualizar",
   "Search the SD card": "Buscar en la tarjeta SD",
   "By name or author": "Por nombre o autor",
   "Now: \"{}\"": "Actual: \"{}\"",
   "Sort": "Ordenar",
   "Now: {}": "Actual: {}",
   "Search": "Buscar",
-  "Themezer has a newer version": "",
+  "Themezer has a newer version": "Themezer tiene una versión más reciente",
   "Install {} badge sets": [
     "Instalar {} conjunto de chapas",
     "Instalar {} conjuntos de chapas"
@@ -176,16 +176,16 @@
   "{} is saved": "{} se ha guardado",
   "{}\nInstall your badges from the Badges tab.": "{}\nInstala tus chapas desde la pestaña Chapas.",
   "OK": "OK",
-  "Updating {}": "",
-  "Updating from Themezer": "",
-  "{} of {}: {}": "",
+  "Updating {}": "Actualizando {}",
+  "Updating from Themezer": "Actualizando desde Themezer",
+  "{} of {}: {}": "{} de {}: {}",
   "{} items are updated": [
-    "",
-    ""
+    "{} elemento actualizado",
+    "{} elementos actualizados"
   ],
   "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
-    "",
-    ""
+    "Themezer admite un número limitado de descargas por hora. Actualiza el {} restante dentro de una hora.",
+    "Themezer admite un número limitado de descargas por hora. Actualiza los {} restantes dentro de una hora."
   ],
   "It isn't there": "No se encuentra",
   "A file the app needs is missing from the SD card.": "Falta en la tarjeta SD un archivo que la app necesita.",
@@ -321,10 +321,10 @@
   "It starts the next time you open the app.": "Arranca la próxima vez que abras la app.",
   "Close the app": "Cerrar la app",
   "Update {} items from Themezer": [
-    "",
-    ""
+    "Actualizar {} elemento desde Themezer",
+    "Actualizar {} elementos desde Themezer"
   ],
-  "Themezer has newer versions of your downloads": "",
+  "Themezer has newer versions of your downloads": "Themezer tiene versiones más recientes de tus descargas",
   "Update to version {}": "Actualizar a la versión {}",
   "Settings": "Ajustes",
   "About Themezer-3DS": "Acerca de Themezer-3DS",

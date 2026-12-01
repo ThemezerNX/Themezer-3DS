@@ -59,9 +59,12 @@ class Versions
 public:
     static Versions parse(std::string_view text);
     std::string text() const;
+    // A missing file is an empty store. One that can't be read is never saved over: save() then fails with the error.
     static Versions load(FileSystem& sd, std::string_view path);
     // Only when something changed since it was loaded.
     Expected<void> save(FileSystem& sd, std::string_view path);
+    // Forgets the files that aren't on the SD card any more (not those it can't tell of).
+    void prune(FileSystem& sd);
 
     std::optional<int64_t> get(std::string_view path) const;
     void set(std::string_view path, int64_t version);
@@ -76,6 +79,7 @@ private:
     };
     std::map<std::string, int64_t, Less> versions_;
     bool changed_ = false;
+    std::optional<Error> unreadable_; // why load() couldn't read it
 };
 
 struct Query
@@ -131,10 +135,12 @@ struct Updated
 {
     std::string path;                 // where the new file is
     std::vector<std::string> deleted; // the item's other copies, taken off the SD card
+    std::vector<std::string> kept;    // copies left because a folder of their name makes one badge set with them
 };
 // Puts an update in the kind's folder under the item's canonical name, then deletes the item's other copies there:
 // files named by the item's canonical ID or that the same check answered with the item, of the size they had, and the
-// right kind. Never the new file, nor a file Themezer didn't answer for under another ID.
+// right kind. Never the new file, nor a file Themezer didn't answer for under another ID, nor one with a folder of
+// its stem beside it (see rename()).
 // The file the new one replaces is kept as ".old" until the new one is in place; when it can't be, everything stays
 // as it was. Sets the new file's version to the answer's.
 Expected<Updated> install(FileSystem& sd, const Answer& answer, std::span<const Download> downloads,

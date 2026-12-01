@@ -500,6 +500,8 @@ void updateItems(std::vector<updates::Answer> items)
                 LOG_INFO("item update: %s %s in %s", updates::kindName(item.kind), item.id.c_str(), updated->path.c_str());
                 for (const std::string& deleted : updated->deleted)
                     LOG_INFO("item update: deleted %s, a copy of %s", deleted.c_str(), item.id.c_str());
+                for (const std::string& kept : updated->kept)
+                    LOG_INFO("item update: kept %s, a copy of %s: pairs with a folder", kept.c_str(), item.id.c_str());
                 if (auto saved = versions.save(sd, kItemVersionsPath); !saved)
                     log::writeError("item versions", saved.error());
                 result.updated.push_back(item.id);

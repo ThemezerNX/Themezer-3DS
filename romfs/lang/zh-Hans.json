@@ -50,14 +50,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "在 Themezer 标签页中查找，或将 PNG 文件夹或 ZIP 放入 /Badges。",
   "Nothing found for \"{}\"": "没有找到\"{}\"",
   "Try other words, or B to see everything.": "换个关键词试试，或按 B 查看全部。",
-  "Update": "",
+  "Update": "更新",
   "Search the SD card": "搜索SD卡",
   "By name or author": "按名称或作者",
   "Now: \"{}\"": "当前：\"{}\"",
   "Sort": "排序",
   "Now: {}": "当前：{}",
   "Search": "搜索",
-  "Themezer has a newer version": "",
+  "Themezer has a newer version": "Themezer 上有新版本",
   "Install {} badge sets": [
     "安装 {} 个徽章集"
   ],
@@ -168,14 +168,14 @@
   "{} is saved": "{} 已保存",
   "{}\nInstall your badges from the Badges tab.": "{}\n请在\"徽章\"标签页中安装徽章。",
   "OK": "确定",
-  "Updating {}": "",
-  "Updating from Themezer": "",
-  "{} of {}: {}": "",
+  "Updating {}": "正在更新 {}",
+  "Updating from Themezer": "正在从 Themezer 更新",
+  "{} of {}: {}": "{}/{}：{}",
   "{} items are updated": [
-    ""
+    "已更新 {} 项"
   ],
   "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
-    ""
+    "Themezer 每小时的下载次数有限。请在一小时后更新其余 {} 项。"
   ],
   "It isn't there": "找不到文件",
   "A file the app needs is missing from the SD card.": "SD卡中缺少应用所需的文件。",
@@ -310,9 +310,9 @@
   "It starts the next time you open the app.": "下次打开应用时将使用新版本。",
   "Close the app": "关闭应用",
   "Update {} items from Themezer": [
-    ""
+    "从 Themezer 更新 {} 项"
   ],
-  "Themezer has newer versions of your downloads": "",
+  "Themezer has newer versions of your downloads": "Themezer 上有你下载内容的新版本",
   "Update to version {}": "更新到版本 {}",
   "Settings": "设置",
   "About Themezer-3DS": "关于 Themezer-3DS",

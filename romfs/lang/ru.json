@@ -54,14 +54,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "Найдите их на вкладке Themezer или положите в /Badges папки или ZIP-архивы с PNG.",
   "Nothing found for \"{}\"": "По запросу \"{}\" ничего нет",
   "Try other words, or B to see everything.": "Попробуйте другие слова или нажмите B, чтобы увидеть всё.",
-  "Update": "",
+  "Update": "Обновить",
   "Search the SD card": "Поиск на SD-карте",
   "By name or author": "По названию или автору",
   "Now: \"{}\"": "Сейчас: \"{}\"",
   "Sort": "Сортировка",
   "Now: {}": "Сейчас: {}",
   "Search": "Найти",
-  "Themezer has a newer version": "",
+  "Themezer has a newer version": "На Themezer есть новая версия",
   "Install {} badge sets": [
     "Установить {} набор значков",
     "Установить {} набора значков",
@@ -184,18 +184,18 @@
   "{} is saved": "{}: сохранено",
   "{}\nInstall your badges from the Badges tab.": "{}\nУстановите значки на вкладке Значки.",
   "OK": "OK",
-  "Updating {}": "",
-  "Updating from Themezer": "",
-  "{} of {}: {}": "",
+  "Updating {}": "Обновление {}",
+  "Updating from Themezer": "Обновление с Themezer",
+  "{} of {}: {}": "{} из {}: {}",
   "{} items are updated": [
-    "",
-    "",
-    ""
+    "{} элемент обновлён",
+    "{} элемента обновлено",
+    "{} элементов обновлено"
   ],
   "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
-    "",
-    "",
-    ""
+    "Themezer ограничивает число скачиваний в час. Обновите оставшийся {} через час.",
+    "Themezer ограничивает число скачиваний в час. Обновите оставшиеся {} через час.",
+    "Themezer ограничивает число скачиваний в час. Обновите оставшиеся {} через час."
   ],
   "It isn't there": "Не найдено",
   "A file the app needs is missing from the SD card.": "Нужного приложению файла нет на SD-карте.",
@@ -332,11 +332,11 @@
   "It starts the next time you open the app.": "Она запустится при следующем открытии приложения.",
   "Close the app": "Закрыть приложение",
   "Update {} items from Themezer": [
-    "",
-    "",
-    ""
+    "Обновить {} элемент с Themezer",
+    "Обновить {} элемента с Themezer",
+    "Обновить {} элементов с Themezer"
   ],
-  "Themezer has newer versions of your downloads": "",
+  "Themezer has newer versions of your downloads": "На Themezer есть новые версии ваших загрузок",
   "Update to version {}": "Обновить до версии {}",
   "Settings": "Настройки",
   "About Themezer-3DS": "О Themezer-3DS",

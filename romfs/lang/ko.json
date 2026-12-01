@@ -50,14 +50,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "Themezer 탭에서 찾거나, PNG 폴더나 ZIP을 /Badges에 넣으세요.",
   "Nothing found for \"{}\"": "\"{}\"에 대한 결과가 없어요",
   "Try other words, or B to see everything.": "다른 단어로 찾거나, B를 눌러 전체를 보세요.",
-  "Update": "",
+  "Update": "업데이트",
   "Search the SD card": "SD 카드 검색",
   "By name or author": "이름 또는 제작자로",
   "Now: \"{}\"": "현재: \"{}\"",
   "Sort": "정렬",
   "Now: {}": "현재: {}",
   "Search": "검색",
-  "Themezer has a newer version": "",
+  "Themezer has a newer version": "Themezer에 새 버전이 있습니다",
   "Install {} badge sets": [
     "배지 세트 {}개 설치"
   ],
@@ -168,14 +168,14 @@
   "{} is saved": "{} 저장 완료",
   "{}\nInstall your badges from the Badges tab.": "{}\n배지는 '배지' 탭에서 설치하세요.",
   "OK": "확인",
-  "Updating {}": "",
-  "Updating from Themezer": "",
-  "{} of {}: {}": "",
+  "Updating {}": "{} 업데이트 중",
+  "Updating from Themezer": "Themezer에서 업데이트 중",
+  "{} of {}: {}": "{}/{}: {}",
   "{} items are updated": [
-    ""
+    "{}개 업데이트 완료"
   ],
   "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
-    ""
+    "Themezer는 시간당 다운로드 수가 제한되어 있습니다. 나머지 {}개는 한 시간 뒤에 업데이트하세요."
   ],
   "It isn't there": "찾을 수 없어요",
   "A file the app needs is missing from the SD card.": "앱에 필요한 파일이 SD 카드에 없어요.",
@@ -310,9 +310,9 @@
   "It starts the next time you open the app.": "다음에 앱을 열면 새 버전으로 시작돼요.",
   "Close the app": "앱 종료",
   "Update {} items from Themezer": [
-    ""
+    "Themezer에서 {}개 업데이트"
   ],
-  "Themezer has newer versions of your downloads": "",
+  "Themezer has newer versions of your downloads": "다운로드한 항목의 새 버전이 Themezer에 있습니다",
   "Update to version {}": "버전 {} 업데이트",
   "Settings": "설정",
   "About Themezer-3DS": "Themezer-3DS 정보",

@@ -76,6 +76,7 @@ void App::checkItemUpdates()
                             Checked checked;
                             // read again: a download since the scan may have changed them
                             auto versions = updates::Versions::load(sd(), kItemVersionsPath);
+                            versions.prune(sd());
                             updates::baseline(versions, scan->downloads, answers);
                             for (size_t i = 0; i < std::size(updates::kKinds); ++i)
                                 checked.renamed[i] = updates::rename(sd(), updates::kKinds[i], scan->downloads,

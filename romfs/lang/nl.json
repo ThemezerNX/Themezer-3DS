@@ -52,14 +52,14 @@
   "Find some on the Themezer tab, or put folders or zips of PNGs in /Badges.": "Zoek ze op het Themezer-tabblad, of zet mappen of zips met PNG's in /Badges.",
   "Nothing found for \"{}\"": "Niets gevonden voor \"{}\"",
   "Try other words, or B to see everything.": "Probeer andere woorden, of B om alles te zien.",
-  "Update": "",
+  "Update": "Bijwerken",
   "Search the SD card": "SD-kaart doorzoeken",
   "By name or author": "Op naam of auteur",
   "Now: \"{}\"": "Nu: \"{}\"",
   "Sort": "Sorteren",
   "Now: {}": "Nu: {}",
   "Search": "Zoeken",
-  "Themezer has a newer version": "",
+  "Themezer has a newer version": "Themezer heeft een nieuwere versie",
   "Install {} badge sets": [
     "{} badgeset installeren",
     "{} badgesets installeren"
@@ -176,16 +176,16 @@
   "{} is saved": "{} is opgeslagen",
   "{}\nInstall your badges from the Badges tab.": "{}\nInstalleer je badges via het tabblad Badges.",
   "OK": "OK",
-  "Updating {}": "",
-  "Updating from Themezer": "",
-  "{} of {}: {}": "",
+  "Updating {}": "{} bijwerken",
+  "Updating from Themezer": "Bijwerken via Themezer",
+  "{} of {}: {}": "{} van {}: {}",
   "{} items are updated": [
-    "",
-    ""
+    "{} item is bijgewerkt",
+    "{} items zijn bijgewerkt"
   ],
   "Themezer takes a limited number of downloads an hour. Update the {} others in an hour.": [
-    "",
-    ""
+    "Themezer staat maar een beperkt aantal downloads per uur toe. Werk het andere {} over een uur bij.",
+    "Themezer staat maar een beperkt aantal downloads per uur toe. Werk de andere {} over een uur bij."
   ],
   "It isn't there": "Niet aanwezig",
   "A file the app needs is missing from the SD card.": "Een bestand dat de app nodig heeft, ontbreekt op de SD-kaart.",
@@ -321,10 +321,10 @@
   "It starts the next time you open the app.": "Ze start de volgende keer dat je de app opent.",
   "Close the app": "App sluiten",
   "Update {} items from Themezer": [
-    "",
-    ""
+    "{} item bijwerken via Themezer",
+    "{} items bijwerken via Themezer"
   ],
-  "Themezer has newer versions of your downloads": "",
+  "Themezer has newer versions of your downloads": "Themezer heeft nieuwere versies van je downloads",
   "Update to version {}": "Bijwerken naar versie {}",
   "Settings": "Instellingen",
   "About Themezer-3DS": "Over Themezer-3DS",

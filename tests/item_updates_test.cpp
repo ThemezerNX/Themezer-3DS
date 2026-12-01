@@ -443,3 +443,56 @@ TEST(item_updates_install_on_a_full_card_changes_nothing)
     CHECK(!sd.hasFile("/Themes/" + kGalaxy + ".old"));
     CHECK_EQ(versions.get("/Themes/" + kGalaxy).value_or(0), int64_t(5));
 }
+
+// Only a missing store is empty. One that can't be read (here: too big) is never written over that run.
+TEST(item_updates_versions_unreadable_store_is_kept)
+{
+    test::MemoryFs sd;
+    const std::string store = "/3ds/themezer-3ds/item-versions.txt";
+    auto missing = updates::Versions::load(sd, store);
+    missing.set("/Themes/A.zip", 5);
+    CHECK(missing.save(sd, store).has_value());
+    CHECK(sd.hasFile(store));
+
+    const Bytes big(4 * 1024 * 1024 + 1, 'x');
+    sd.put(store, big);
+    auto unreadable = updates::Versions::load(sd, store);
+    CHECK(unreadable.save(sd, store).has_value() == false); // fails with the read error, even with nothing changed
+    unreadable.set("/Themes/A.zip", 6);
+    CHECK(!unreadable.save(sd, store).has_value());
+    CHECK_EQ(sd.data(store), big);
+}
+
+TEST(item_updates_versions_prune_gone_files)
+{
+    test::MemoryFs sd;
+    sd.put("/Themes/Here (Themezer-1A2D6).zip", themeZip());
+    auto versions = updates::Versions::parse("5\t/Themes/Here (Themezer-1A2D6).zip\n6\t/Themes/Gone (Themezer-F8).zip\n");
+    versions.prune(sd);
+    CHECK_EQ(versions.text(), std::string("5\t/Themes/Here (Themezer-1A2D6).zip\n"));
+    CHECK(versions.save(sd, "/v.txt").has_value());
+    CHECK(sd.hasFile("/v.txt"));
+}
+
+// Reviewi's probe: a badge-set zip that is a proven copy, with a folder of its stem beside it. The two make one set,
+// so the update keeps the zip.
+TEST(item_updates_install_keeps_a_copy_paired_with_a_folder)
+{
+    test::MemoryFs sd;
+    const Bytes set = test::storedZip({{"badge.png", {0x22}}});
+    const std::string paired = "/Badges/Cats (Themezer-BS22) extra.zip";
+    sd.put(paired, set);
+    sd.put("/Badges/Cats (Themezer-BS22) extra/more.png", {0x33});
+    sd.put("/Badges/Cats (Themezer-BS22).zip", set);
+    auto downloads = updates::findDownloads(sd, Kind::Badges);
+    REQUIRE(downloads.size() == 2);
+    const std::string name = "Cats Badge Set by Ana (Themezer-2D22).zip";
+    const std::vector<updates::Answer> answers{answer(Kind::Badges, "BS22", "2D22", name, true, 7, "22")};
+    updates::Versions versions;
+    auto updated = updates::install(sd, answers[0], downloads, answers, set, versions);
+    REQUIRE(updated.has_value());
+    CHECK(updated->deleted == std::vector<std::string>{"/Badges/Cats (Themezer-BS22).zip"});
+    CHECK(updated->kept == std::vector<std::string>{paired});
+    CHECK(sd.hasFile(paired));
+    CHECK(sd.hasFile("/Badges/" + name));
+}

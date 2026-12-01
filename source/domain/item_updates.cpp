@@ -179,12 +179,19 @@ Versions Versions::load(FileSystem& sd, std::string_view path)
 {
     auto bytes = sd.readFile(path, 4 * 1024 * 1024);
     if (!bytes)
-        return {};
+    {
+        Versions versions;
+        if (bytes.error().code != Errc::NotFound)
+            versions.unreadable_ = bytes.error();
+        return versions;
+    }
     return parse(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
 }
 
 Expected<void> Versions::save(FileSystem& sd, std::string_view path)
 {
+    if (unreadable_)
+        return fail(*unreadable_);
     if (!changed_)
         return {};
     const std::string out = text();
@@ -192,6 +199,16 @@ Expected<void> Versions::save(FileSystem& sd, std::string_view path)
     TZ_CHECK(sd.writeFile(path, ByteSpan(reinterpret_cast<const uint8_t*>(out.data()), out.size())));
     changed_ = false;
     return {};
+}
+
+void Versions::prune(FileSystem& sd)
+{
+    std::erase_if(versions_, [&](const auto& entry) {
+        auto file = sd.stat(entry.first);
+        const bool gone = !file && file.error().code == Errc::NotFound;
+        changed_ = changed_ || gone;
+        return gone;
+    });
 }
 
 std::optional<int64_t> Versions::get(std::string_view path) const
@@ -494,6 +511,14 @@ Expected<Updated> install(FileSystem& sd, const Answer& answer, std::span<const 
         if (path::equalsIgnoreCase(entry.name, answer.filename) || !isCopy(entry))
             continue;
         const std::string copy = pathOf(kind, entry.name);
+        const auto stem = path::stem(entry.name);
+        if (std::ranges::any_of(*entries, [&](const DirEntry& other) {
+                return other.isDirectory && path::equalsIgnoreCase(other.name, stem);
+            }))
+        {
+            updated.kept.push_back(copy);
+            continue;
+        }
         if (!holdsKindAt(sd, copy, kind) || !sd.removeFile(copy))
             continue;
         versions.erase(copy);
