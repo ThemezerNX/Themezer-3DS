@@ -4,8 +4,8 @@
 #include "services/catalog.hpp"
 
 #include "core/path.hpp"
-#include "domain/item_ids.hpp"
 #include "core/smdh.hpp"
+#include "domain/item_ids.hpp"
 #include "services/themeplaza.hpp"
 #include "services/themezer.hpp"
 
@@ -86,12 +86,28 @@ Expected<Details> fetchDetails(net::Client& client, const Item& item, int langua
     return details;
 }
 
-bool isDownloadOf(const Item& item, std::string_view fileName)
+const char* themezerPrefix(Kind kind)
+{
+    switch (kind)
+    {
+    case Kind::Themes:
+        return "T";
+    case Kind::Splashes:
+        return "S";
+    case Kind::Badges:
+        return "BS";
+    }
+    return "";
+}
+
+bool isDownloadOf(Source source, Kind kind, const Item& item, std::string_view fileName)
 {
     if (!path::hasExtension(fileName, "zip"))
         return false;
-    // by the ID in its name first, which stays when a site changes how it names the rest
-    return ids::fileNameHasId(path::stem(fileName), item.id) ||
+    // By the ID first, which stays when a site changes how it names the rest.
+    const bool matchesId = source == Source::Themezer ? ids::matchesThemezerDownload(fileName, item.id, item.legacyId, themezerPrefix(kind))
+                               : ids::fileNameHasId(path::stem(fileName), ids::Site::ThemePlaza, item.id);
+    return matchesId ||
            (!item.filename.empty() && path::equalsIgnoreCase(fileName, item.filename));
 }
 

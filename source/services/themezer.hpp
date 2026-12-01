@@ -3,9 +3,10 @@
 
 // Themezer's catalogue, through the API Themezer serves this app (app/v1):
 //   GET <api>/themes|splashes|badges?page=<n>&q=<search>&sort=<order>
-//   { "page": 1, "pages": 3, "items": [ { "id", "name", "author", "description", "iconUrl", "previewUrl",
+//   { "page": 1, "pages": 3, "items": [ { "id", "hexId", "legacyHexId", "name", "author",
+//     "description", "iconUrl", "previewUrl",
 //     "thumbHash", "downloadUrl", "audioUrl", "filename" } ] }
-//   GET <api>/quickid/<quick ID>
+//   GET <api>/id/<ID>
 //   { "kind": "themes" | "splashes" | "badges", "item": { ...as in a page } }, or 404
 
 #pragma once
@@ -32,8 +33,12 @@ struct Found
     catalog::Item item;
 };
 
-// NotFound when Themezer has nothing public with that quick ID (see ids::themezerQuickId()).
-Expected<Found> parseQuickId(ByteSpan json);
-Expected<Found> findQuickId(net::Client& client, std::string_view quickId, const CancelToken& cancel);
+// NotFound when Themezer has no public item or available install for that ID.
+Expected<Found> parseLookup(ByteSpan json);
+Expected<Found> findById(net::Client& client, std::string_view id, const CancelToken& cancel);
+
+// Confirms that a prefixed ID from an SD archive names a published item of this kind.
+Expected<std::string> canonicalIdForLegacyDownload(net::Client& client, catalog::Kind kind, std::string_view id,
+                                                   const CancelToken& cancel);
 
 } // namespace tz::themezer

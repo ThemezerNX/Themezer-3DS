@@ -33,7 +33,10 @@ enum class Kind : uint8_t
 
 struct Item
 {
-    std::string id; // Themezer's quick ID ("T1ED69"), ThemePlaza's number ("152151")
+    std::string id; // Themezer's published ID ("1ED69"), ThemePlaza's number ("152151")
+    std::string legacyId;        // Themezer's pre-catalog ID, when the server has one for this item
+    bool hasCanonicalId = false; // Themezer supplied an explicit published hex ID
+
     std::string name;
     std::string author;
     std::string description;
@@ -51,7 +54,7 @@ struct Item
     // A badge set's badges, where the site says how many (Themezer); 0 where it doesn't.
     int badgeCount = 0;
     // The zip's name on the SD card, made safe for it, ending in .zip. Empty when the site's own name for it is used
-    // (ThemePlaza's: "<name> by <author> (<id>).zip").
+    // (ThemePlaza's "<name> by <author> (<id>).zip" or a Themezer remote install).
     std::string filename;
 };
 
@@ -98,6 +101,7 @@ Expected<Details> fetchDetails(net::Client& client, const Item& item, int langua
 
 // Whether a file in the kind's folder on the SD card is this item's download: by the item's ID in its name
 // ("(Themezer-<id>)" or "(<id>)", see ids::fileNameHasId), else by item.filename.
-bool isDownloadOf(const Item& item, std::string_view fileName);
+bool isDownloadOf(Source source, Kind kind, const Item& item, std::string_view fileName);
+const char* themezerPrefix(Kind kind);
 
 } // namespace tz::catalog

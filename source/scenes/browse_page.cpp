@@ -150,31 +150,31 @@ void downloadFromThemePlaza(const std::string& id)
                    "ThemePlaza " + id + ".zip", {});
 }
 
-// Looks up a quick ID on Themezer, then downloads what it is, and asks what to do with it.
-void downloadFromThemezer(const std::string& quickId)
+// Looks up an ID on Themezer, then downloads what it is, and asks what to do with it.
+void downloadFromThemezer(const std::string& id)
 {
     App::get().scenes().push(ui::ProgressOverlay::start<Expected<themezer::Found>>(
-        {trf("Looking up {}", quickId), Lane::Network, true, false, color::kPrimary},
-        [quickId](ui::TaskProgress& task, const CancelToken& token) {
+        {trf("Looking up {}", id), Lane::Network, true, false, color::kPrimary},
+        [id](ui::TaskProgress& task, const CancelToken& token) {
             task.setStatus(tr("Asking Themezer"));
             std::unique_ptr<net::Client> client = net::takeClient();
-            Expected<themezer::Found> found = themezer::findQuickId(*client, quickId, token);
+            Expected<themezer::Found> found = themezer::findById(*client, id, token);
             net::giveBack(std::move(client));
             return found;
         },
-        [quickId](Expected<themezer::Found> found) {
+        [id](Expected<themezer::Found> found) {
             if (!found)
             {
                 if (found.error().code == Errc::NotFound)
-                    showError({trf("Nothing on Themezer has the ID {}", quickId),
+                    showError({trf("Nothing on Themezer has the ID {}", id),
                                tr("Check the ID on the item's page on themezer.net. It's under its QR code.")});
                 else if (found.error().code != Errc::Cancelled)
                     showError(downloadError(found.error()));
                 return;
             }
-            const std::string name = found->item.name.empty() ? quickId : found->item.name;
+            const std::string name = found->item.name.empty() ? found->item.id : found->item.name;
             downloadAndAsk(found->item.downloadUrl, trf("Downloading {}", name), found->item.filename,
-                           found->item.filename, name);
+                           "Themezer " + found->item.id + ".zip", name, &found->item);
         }));
 }
 
@@ -426,7 +426,7 @@ void BrowsePage::checkOnSd(size_t from)
     const std::string folder = folderOf(kind_);
     jobs::async(
         Lane::Io,
-        [items = std::move(items), folder](const CancelToken&) {
+        [items = std::move(items), folder, source = source_, kind = kind_](const CancelToken&) {
             std::vector<uint64_t> present;
             auto files = App::get().sd().list(folder);
             if (!files)
@@ -434,7 +434,7 @@ void BrowsePage::checkOnSd(size_t from)
             for (const auto& [key, item] : items)
             {
                 const bool found = std::any_of(files->begin(), files->end(), [&](const DirEntry& file) {
-                    return !file.isDirectory && catalog::isDownloadOf(item, file.name);
+                    return !file.isDirectory && catalog::isDownloadOf(source, kind, item, file.name);
                 });
                 if (found)
                     present.push_back(key);
@@ -645,7 +645,7 @@ std::vector<ui::Hint> BrowsePage::hints() const
     std::vector<ui::Hint> hints;
     if (scanningTab())
     {
-        // X is on the Quick ID field
+        // X is on the ID field
         hints.push_back({KEY_A, tr("Scan"), !qr_.scanning()});
         return hints;
     }
@@ -711,7 +711,7 @@ void BrowsePage::drawDetails(const Entry& entry)
     constexpr float kLeft = details::kLeft;
     constexpr float kIcon = IconAtlas::kIconSize;
     constexpr float top = details::kTop;
-    details::origin(Icon::Globe, catalog::sourceName(source_));
+    details::origin(Icon::Globe, std::string(catalog::sourceName(source_)) + " · " + entry.item.id);
     if (!atlas_.draw(entry.key, kLeft, top, kIcon))
         roundedRect(kLeft, top, kIcon, kIcon, metric::kRadius, color::kSurfaceRaised);
     const float textX = kLeft + kIcon + 14;
@@ -828,9 +828,9 @@ void BrowsePage::downloadScanned(const std::string& text)
     if (!http && !hasScheme("https://"))
     {
         // a code with just an ID in it
-        if (const auto quickId = ids::themezerQuickId(text))
+        if (const auto id = ids::themezerId(text))
         {
-            downloadFromThemezer(*quickId);
+            downloadFromThemezer(*id);
             return;
         }
         showError({tr("That QR code isn't a download"), tr("It doesn't hold a link.")});
@@ -843,20 +843,22 @@ void BrowsePage::downloadScanned(const std::string& text)
 
 void BrowsePage::enterId()
 {
-    const auto text = ui::keyboard(tr("An ID, like T1ED69 (Themezer) or 152151 (ThemePlaza)"), {}, 24, tr("Cancel"),
+    const auto text = ui::keyboard(tr("An ID, like 1ED69 (Themezer) or #152151 (ThemePlaza)"), {}, 64, tr("Cancel"),
                                    tr("Download"));
     if (!text)
         return;
-    if (const auto quickId = ids::themezerQuickId(*text))
-        downloadFromThemezer(*quickId);
-    else if (const auto id = ids::themePlazaId(*text))
-        downloadFromThemePlaza(*id);
-    else if (const auto linked = ids::themePlazaIdInLink(*text))
-        downloadFromThemePlaza(*linked);
+    const auto site = source_ == Source::Themezer ? ids::Site::Themezer : ids::Site::ThemePlaza;
+    if (const auto lookup = ids::typedLookup(*text, site))
+    {
+        if (lookup->site == ids::Site::Themezer)
+            downloadFromThemezer(lookup->id);
+        else
+            downloadFromThemePlaza(lookup->id);
+    }
     else
         showError({trf("\"{}\" isn't an ID", *text),
-                   tr("Themezer's IDs are a letter or two and a number, like T1ED69, and ThemePlaza's a number, like "
-                      "152151. They're on each item's page, under its QR code.")});
+                   tr("Use the ID under the item's QR code. Digits alone use the site you're browsing. "
+                      "Use # before a ThemePlaza ID to choose ThemePlaza.")});
 }
 
 void BrowsePage::switchKind(Kind kind)
@@ -952,7 +954,8 @@ void BrowsePage::download(Entry& entry, bool install)
                      else
                          ui::toast(trf("{} is saved in {}", name, std::string(path::parent(saved.path))),
                                    ui::ToastKind::Success);
-                 });
+                 },
+        source_ == Source::Themezer ? &entry.item : nullptr);
 }
 
 // The next page, before the end is reached.

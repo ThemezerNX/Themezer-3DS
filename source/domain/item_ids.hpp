@@ -12,9 +12,11 @@
 namespace tz::ids
 {
 
-// A Themezer quick ID as typed: trimmed and in capitals, when it looks like one: letters for the kind, then a number
-// in hexadecimal ("T1ED69", "S1EBAA", "BS1B98F").
-std::optional<std::string> themezerQuickId(std::string_view text);
+// Themezer IDs in capitals, with surrounding spaces removed. The install parser accepts bare IDs,
+// known kind prefixes and R codes. The legacy helper returns the hex suffix of a prefixed published ID.
+std::optional<std::string> themezerId(std::string_view text);
+std::optional<std::string> themezerPublishedId(std::string_view text);
+std::optional<std::string> legacyThemezerPublishedId(std::string_view text);
 
 // A ThemePlaza ID as typed: digits only ("152151", or "#152151"), without leading zeros.
 std::optional<std::string> themePlazaId(std::string_view text);
@@ -26,6 +28,15 @@ enum class Site
     Elsewhere,
 };
 
+struct Lookup
+{
+    Site site;
+    std::string id;
+};
+
+// Explicit ThemePlaza references always use ThemePlaza. The browse site decides where to look for digits alone.
+std::optional<Lookup> typedLookup(std::string_view text, Site browseSite);
+
 // The ID a file's name carries the way the sites name their downloads, "<name> Theme by <author> (Themezer-T1ED69)"
 // and "<name> by <author> (152151)": Themezer's tag in any case, with a quick ID or the plain hexadecimal one
 // ("(Themezer-1ED69)"), or ThemePlaza's 3 to 9 digits, anywhere in the name
@@ -34,14 +45,29 @@ enum class Site
 struct IdInName
 {
     Site site = Site::Elsewhere;
-    std::string id;   // as its site writes it: "T1ED69", "152151"
+    std::string id;   // as the filename writes it: "1ED69", "T1ED69", "152151"
     size_t start = 0; // the tag's place in the name, "(" to ")"
     size_t end = 0;
 };
 std::optional<IdInName> idInFileName(std::string_view fileName);
 
+// Makes a FAT-safe ZIP name within the 200-byte limit, keeping the identifying tag when shortening it.
+// A supplied canonical ID replaces any existing Themezer tag.
+std::string normalizeThemezerZipFilename(std::string_view fileName, std::string_view canonicalId = {});
+
+// Recognizes a legacy Themezer ZIP for this 3DS folder's kind ("T", "S" or "BS").
+std::optional<std::string> legacyThemezerDownloadId(std::string_view fileName, std::string_view prefix);
+
+// Replaces a legacy ZIP's tag with its confirmed canonical ID, preserving the rest of its name when it fits.
+// Returns an empty string if the ZIP or canonical ID cannot be identified.
+std::string canonicalThemezerDownloadName(std::string_view fileName, std::string_view canonicalId);
+
+// Matches a published Themezer ZIP by canonical ID, or a prefixed ID for its kind and known alias.
+bool matchesThemezerDownload(std::string_view fileName, std::string_view canonicalId, std::string_view legacyId,
+                             std::string_view prefix);
+
 // Whether a file's name carries this item's ID (see idInFileName()).
-bool fileNameHasId(std::string_view fileName, std::string_view id);
+bool fileNameHasId(std::string_view fileName, Site site, std::string_view id);
 // Where an item's file is from, by its name (see idInFileName()): elsewhere when it carries no ID.
 Site siteOfFileName(std::string_view fileName);
 

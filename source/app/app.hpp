@@ -59,7 +59,7 @@ public:
     // A newer release, once the update check found one.
     const std::optional<update::Release>& availableUpdate() const { return update_; }
 
-    // Something was added to a folder on the SD card (a download); the page showing it looks again.
+    // A folder on the SD card changed; the page showing it looks again.
     enum class Folder : uint8_t
     {
         Themes,
@@ -86,6 +86,7 @@ private:
     void shutdown();
     void openHomeStorage();
     void checkForUpdates();
+    void migrateDownloadNames();
     void updateHome();
     void updateStatus();
     void offerLastSession();

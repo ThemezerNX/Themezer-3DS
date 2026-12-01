@@ -2,7 +2,8 @@
 
 A theme manager written from scratch for the Nintendo 3DS by [Themezer](https://themezer.net). Install themes, splash
 screens and badges from your SD card, or find new ones on [Themezer](https://themezer.net/3ds) or
-[ThemePlaza](https://themeplaza.art). Supports filtering, searching, scanning QR codes, or using an item's Quick ID.
+[ThemePlaza](https://themeplaza.art). Supports filtering, searching, scanning QR codes, or using an item's ID.
+Digits alone use the site you're browsing. Prefix a ThemePlaza ID with `#` to choose ThemePlaza from either source.
 
 [![Build Themezer-3DS](https://github.com/ThemezerNX/Themezer-3DS/actions/workflows/build.yml/badge.svg)](https://github.com/ThemezerNX/Themezer-3DS/actions)
 [![dlCount](https://img.shields.io/github/downloads/ThemezerNX/Themezer-3DS/total?color=blue)](https://github.com/ThemezerNX/Themezer-3DS/releases)

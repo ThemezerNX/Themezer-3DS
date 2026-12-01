@@ -17,11 +17,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <deque>
 #include <curl/curl.h>
+#include <deque>
+#include <malloc.h>
 #include <mbedtls/ssl.h>
 #include <mbedtls/x509_crt.h>
-#include <malloc.h>
 #include <mutex>
 #include <optional>
 #include <sys/socket.h>
@@ -289,10 +289,10 @@ std::string downloadFilename(std::string_view disposition, std::string_view url)
 {
     const std::string named = dispositionFilename(disposition);
     if (usableName(lastComponent(named)))
-        return path::sanitizeFilename(lastComponent(named));
+        return std::string(lastComponent(named));
     const std::string fromUrl = urlFilename(url);
     if (usableName(lastComponent(fromUrl)))
-        return path::sanitizeFilename(lastComponent(fromUrl));
+        return std::string(lastComponent(fromUrl));
     return {};
 }
 

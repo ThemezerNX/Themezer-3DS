@@ -232,7 +232,7 @@ void QrView::drawBottom(float top, float bottom)
     const float middle = fieldY_ + fieldHeight_ / 2;
     icon(Icon::Keyboard, fieldX_ + 12, std::round(middle - metric::kIcon / 2), metric::kIcon, color::kPrimaryLight);
     const float buttonX = fieldX_ + fieldWidth_ - 12 - ui::buttonWidth(KEY_X, metric::kButtonGlyph);
-    drawText(tr("Enter a Quick ID"), fieldX_ + 12 + metric::kIcon + 10, textTop(middle, metric::kTextNormal),
+    drawText(tr("Enter an ID"), fieldX_ + 12 + metric::kIcon + 10, textTop(middle, metric::kTextNormal),
              metric::kTextNormal, color::kText, Align::Left, buttonX - fieldX_ - 12 - metric::kIcon - 18);
     ui::drawHint(KEY_X, {}, buttonX, middle, color::kText, color::kTextDim);
 }

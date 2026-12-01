@@ -6,8 +6,8 @@
 
 #pragma once
 
-#include "core/io.hpp"
 #include "core/cancel.hpp"
+#include "core/io.hpp"
 
 #include <atomic>
 #include <functional>
@@ -49,7 +49,7 @@ struct Response
 {
     long status = 0;
     std::string contentType; // lowercase, without parameters: "application/json"
-    // The file name from Content-Disposition, else the last part of the URL, made safe for the SD card. May be empty.
+    // The file name from Content-Disposition, else the last part of the URL. May be empty.
     std::string filename;
     std::string url; // after redirects
     Bytes body;

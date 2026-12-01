@@ -10,6 +10,11 @@
 #include <functional>
 #include <string>
 
+namespace tz::catalog
+{
+struct Item;
+}
+
 namespace tz::scenes
 {
 
@@ -22,15 +27,16 @@ struct Saved
 
 // Downloads a zip and saves it in the folder for what it turns out to be (/Themes, /Splashes or /Badges), under name
 // when there is one (the catalog's name for it, by which it's recognised later), else the server's name for it, else
-// fallbackName. A name already taken asks before replacing it. Shows the progress, and errors.
+// fallbackName. An existing file for the item, or of the same name, asks before replacing it. Shows progress and
+// errors.
 void downloadToSd(std::string url, std::string title, std::string name, std::string fallbackName,
-                  std::function<void(Saved)> done);
+                  std::function<void(Saved)> done, const catalog::Item* themezerItem = nullptr);
 
 // Downloads a zip as downloadToSd() does, then asks what to do with a theme or a splash: save it (Y), install it
 // without keeping it (X), or both (A); or nothing (B). A badge set is saved, as they're installed from the Badges tab.
 // displayName names it in the question; empty, the name in its file's (see downloadName()).
 void downloadAndAsk(std::string url, std::string title, std::string name, std::string fallbackName,
-                    std::string displayName);
+                    std::string displayName, const catalog::Item* themezerItem = nullptr);
 
 // Says that a badge set was saved, and where its badges are installed from.
 void badgesSaved(const Saved& saved, const std::string& name);

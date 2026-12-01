@@ -115,6 +115,7 @@ bool App::init(int argc, char** argv)
 
     openHomeStorage();
     checkForUpdates();
+    migrateDownloadNames();
     LOG_INFO("%s %s started", APP_NAME, APP_VERSION);
     return true;
 }

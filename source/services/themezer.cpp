@@ -4,6 +4,7 @@
 #include "services/themezer.hpp"
 
 #include "core/path.hpp"
+#include "domain/item_ids.hpp"
 
 #include <algorithm>
 #include <jansson.h>
@@ -18,9 +19,6 @@ namespace
 {
 
 constexpr uint64_t kMaxPageSize = 2 * 1024 * 1024;
-// sanitizeFilename()'s length for a whole name, ".zip" included
-constexpr size_t kMaxFilenameBytes = 200;
-constexpr std::string_view kZipExtension = ".zip";
 
 struct JsonDelete
 {
@@ -86,21 +84,16 @@ int count(json_t* object, const char* key, int fallback)
     return static_cast<int>(number);
 }
 
-// Themezer's quick IDs are strings ("T1ED69"); a number is taken too.
 std::string identifier(json_t* item)
 {
-    json_t* id = json_object_get(item, "id");
-    if (json_is_integer(id))
-        return std::to_string(json_integer_value(id));
-    return std::string(trim(text(item, "id")));
-}
-
-// The zip's name on the SD card: safe for FAT, and ending in ".zip" so that the library recognizes it.
-std::string zipFilename(std::string_view name)
-{
-    if (path::hasExtension(name, "zip"))
-        name.remove_suffix(kZipExtension.size());
-    return path::sanitizeFilename(name, kMaxFilenameBytes - kZipExtension.size()) + std::string(kZipExtension);
+    // Older app servers only send the prefixed field. R codes have no published ID.
+    json_t* value = json_object_get(item, "id");
+    if (json_is_integer(value))
+        return std::to_string(json_integer_value(value));
+    std::string id(trim(text(item, "id")));
+    if (auto canonical = ids::legacyThemezerPublishedId(id))
+        return std::move(*canonical);
+    return id;
 }
 
 std::optional<Item> parseItem(json_t* value)
@@ -109,7 +102,10 @@ std::optional<Item> parseItem(json_t* value)
         return std::nullopt;
 
     Item item;
-    item.id = identifier(value);
+    auto canonicalId = ids::themezerPublishedId(text(value, "hexId"));
+    item.hasCanonicalId = canonicalId.has_value();
+    item.id = canonicalId ? std::move(*canonicalId) : identifier(value);
+    item.legacyId = ids::themezerPublishedId(text(value, "legacyHexId")).value_or("");
     item.downloadUrl = text(value, "downloadUrl");
     if (item.id.empty() || item.downloadUrl.empty())
         return std::nullopt;
@@ -124,8 +120,12 @@ std::optional<Item> parseItem(json_t* value)
     item.audioUrl = text(value, "audioUrl");
     item.badgeCount = count(value, "badgeCount", 0);
 
-    std::string filename(trim(text(value, "filename")));
-    if (filename.empty())
+    std::string_view preferredFilename = trim(text(value, "canonicalFilename"));
+    if (preferredFilename.empty())
+        preferredFilename = trim(text(value, "filename"));
+    std::string filename(preferredFilename);
+    // Remote installs use the archive name sent with the download, like their QR links do.
+    if (filename.empty() && !item.id.starts_with('R'))
     {
         filename = item.name;
         if (!item.author.empty())
@@ -133,7 +133,13 @@ std::optional<Item> parseItem(json_t* value)
         if (filename.empty())
             filename = item.id;
     }
-    item.filename = zipFilename(filename);
+    if (!filename.empty())
+        item.filename =
+            item.id.starts_with('R')
+                ? path::sanitizeFilename(
+                      path::hasExtension(filename, "zip") ? path::stem(filename) : std::string_view(filename), 196) +
+                      ".zip"
+                : ids::normalizeThemezerZipFilename(filename, item.hasCanonicalId ? item.id : "");
     return item;
 }
 
@@ -182,36 +188,68 @@ Expected<Page> fetchPage(net::Client& client, Kind kind, int page, std::string_v
     return parsePage(response.body);
 }
 
-Expected<Found> parseQuickId(ByteSpan json)
+Expected<Found> parseLookup(ByteSpan json)
 {
     json_error_t error;
     const JsonPtr root(json_loadb(reinterpret_cast<const char*>(json.data()), json.size(), 0, &error));
     if (!root)
-        return fail(Errc::InvalidData, std::string("quick ID: ") + error.text);
+        return fail(Errc::InvalidData, std::string("ID lookup: ") + error.text);
     const std::optional<Kind> kind = parseKind(text(root.get(), "kind"));
     if (!kind)
-        return fail(Errc::InvalidData, "quick ID without a kind");
+        return fail(Errc::InvalidData, "ID lookup without a kind");
     std::optional<Item> item = parseItem(json_object_get(root.get(), "item"));
     if (!item)
-        return fail(Errc::NotFound, "quick ID without an item");
+        return fail(Errc::NotFound, "ID lookup without an item");
     return Found{*kind, std::move(*item)};
 }
 
-Expected<Found> findQuickId(net::Client& client, std::string_view quickId, const CancelToken& cancel)
+namespace
+{
+
+bool notFound(const Expected<net::Response>& result)
+{
+    return !result && result.error().code == Errc::Http && result.error().system == 404;
+}
+
+Expected<Found> lookup(net::Client& client, std::string_view id, const CancelToken& cancel, bool allowQuickIdFallback)
 {
     net::Request request;
-    request.url = std::string(kApiUrl) + "/quickid/" + net::urlEncode(quickId);
+    const std::string encoded = net::urlEncode(id);
+    request.url = std::string(kApiUrl) + "/id/" + encoded;
     request.accept = {"application/json"};
     request.maxSize = 64 * 1024;
     request.cancel = &cancel;
     auto response = client.get(request);
-    if (!response)
+    // Older app servers use the quick ID route for prefixed IDs.
+    if (allowQuickIdFallback && notFound(response) && (id.starts_with('T') || id.starts_with('S') || id.starts_with("BS")))
     {
-        if (response.error().code == Errc::Http && response.error().system == 404)
-            return fail(Errc::NotFound, std::string(quickId));
-        return std::unexpected(response.error());
+        request.url = std::string(kApiUrl) + "/quickid/" + encoded;
+        response = client.get(request);
     }
-    return parseQuickId(response->body);
+    if (!response)
+        return notFound(response) ? fail(Errc::NotFound, std::string(id)) : fail(response.error());
+    return parseLookup(response->body);
+}
+
+} // namespace
+
+Expected<Found> findById(net::Client& client, std::string_view id, const CancelToken& cancel)
+{
+    return lookup(client, id, cancel, true);
+}
+
+Expected<std::string> canonicalIdForLegacyDownload(net::Client& client, Kind kind, std::string_view id,
+                                                   const CancelToken& cancel)
+{
+    const auto suffix = ids::legacyThemezerPublishedId(id);
+    if (!suffix || !id.starts_with(catalog::themezerPrefix(kind)))
+        return fail(Errc::NotFound, std::string(id));
+
+    const Found found = TZ_TRY(lookup(client, id, cancel, false));
+    if (found.kind != kind || !found.item.hasCanonicalId ||
+        (*suffix != found.item.id && *suffix != found.item.legacyId))
+        return fail(Errc::NotFound, std::string(id));
+    return found.item.id;
 }
 
 } // namespace tz::themezer

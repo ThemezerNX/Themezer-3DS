@@ -7,8 +7,10 @@
 #include "app/strings.hpp"
 #include "core/path.hpp"
 #include "core/zip.hpp"
+#include "domain/item_ids.hpp"
 #include "gfx/draw.hpp"
 #include "scenes/errors.hpp"
+#include "services/themezer.hpp"
 #include "sys/log.hpp"
 #include "sys/net.hpp"
 #include "sys/sfx.hpp"
@@ -44,20 +46,40 @@ App::Folder appFolderFor(ContentKind kind)
                                       : (kind == ContentKind::Splash ? App::Folder::Splashes : App::Folder::Badges);
 }
 
-// A download for the main thread: saved, or still in memory. That's when a file of its name is on the SD card already,
-// to be written over once the user says so (Themezer and ThemePlaza put an item's id in its file's name, so that's
-// most likely an older version of the same item), or when the user is still to say what to do with it.
+catalog::Kind catalogKindFor(ContentKind kind)
+{
+    return kind == ContentKind::Theme ? catalog::Kind::Themes
+                                      : (kind == ContentKind::Splash ? catalog::Kind::Splashes : catalog::Kind::Badges);
+}
+
+bool themezerUrl(std::string_view url)
+{
+    constexpr std::string_view scheme = "https://";
+    if (!path::equalsIgnoreCase(url.substr(0, scheme.size()), scheme))
+        return false;
+    url.remove_prefix(scheme.size());
+    const auto host = url.substr(0, url.find_first_of("/?#"));
+    constexpr std::string_view suffix = ".themezer.net";
+    return path::equalsIgnoreCase(host, "themezer.net") ||
+           (host.size() > suffix.size() && host.find_first_of("@:") == std::string_view::npos &&
+            path::equalsIgnoreCase(host.substr(host.size() - suffix.size()), suffix));
+}
+
+struct DownloadId
+{
+    std::string canonical;
+    std::string legacy;
+};
+
 struct Fetched
 {
     Saved saved;
-    std::shared_ptr<MemoryReader> unsaved; // not on the SD card yet
-    bool taken = false;                    // a file of its name is
+    std::shared_ptr<MemoryReader> unsaved;
+    DownloadId id;
 };
 
-// Written beside it first and renamed when complete, over a file of the same name if there is one: a write that fails
-// (the SD card is full, or taken out) leaves no damaged zip behind, and the old one in place. writeFile() makes a file
-// its full size before it writes, so a write cut short would leave one that looks whole.
-Expected<void> saveFile(FileSystem& sd, const std::string& path, ByteSpan data)
+// Write beside the archive first. Keep the previous archive until the new one is in place.
+Expected<void> saveFile(FileSystem& sd, const std::string& path, ByteSpan data, bool replace)
 {
     const std::string part = path + ".part";
     if (Expected<void> written = sd.writeFile(part, data); !written)
@@ -65,9 +87,59 @@ Expected<void> saveFile(FileSystem& sd, const std::string& path, ByteSpan data)
         (void)sd.removeFile(part);
         return written;
     }
-    if (sd.exists(path))
-        TZ_CHECK(sd.removeFile(path));
-    return sd.rename(part, path);
+    const std::string backup = path + ".old";
+    if (replace)
+    {
+        if (auto moved = sd.rename(path, backup); !moved)
+        {
+            (void)sd.removeFile(part);
+            return moved;
+        }
+    }
+    auto placed = sd.rename(part, path);
+    if (replace)
+    {
+        if (placed)
+            (void)sd.removeFile(backup);
+        else if (auto restored = sd.rename(backup, path); !restored)
+            log::writeError("restore previous download", restored.error());
+    }
+    if (!placed)
+        (void)sd.removeFile(part);
+    return placed;
+}
+
+// Prefer the exact filename, then a canonical match, then a prefixed archive that names the same item.
+Expected<std::optional<DirEntry>> existingDownload(FileSystem& sd, const Fetched& fetched)
+{
+    auto exact = sd.stat(fetched.saved.path);
+    if (exact)
+    {
+        if (exact->isDirectory)
+            return fail(Errc::Busy, "a directory occupies the download filename");
+        return std::move(*exact);
+    }
+    if (exact.error().code != Errc::NotFound)
+        return fail(exact.error());
+    if (fetched.id.canonical.empty())
+        return std::nullopt;
+
+    const auto files = TZ_TRY(sd.list(path::parent(fetched.saved.path)));
+    const std::string_view prefix = catalog::themezerPrefix(catalogKindFor(fetched.saved.kind));
+    const DirEntry* best = nullptr;
+    for (const DirEntry& file : files)
+    {
+        if (file.isDirectory ||
+            !ids::matchesThemezerDownload(file.name, fetched.id.canonical, fetched.id.legacy, prefix))
+            continue;
+        const bool bare = ids::matchesThemezerDownload(file.name, fetched.id.canonical, {}, {});
+        const bool bestBare = best && ids::matchesThemezerDownload(best->name, fetched.id.canonical, {}, {});
+        if (!best || (bare && !bestBare) || (bare == bestBare && path::compareIgnoreCase(file.name, best->name) < 0))
+            best = &file;
+    }
+    if (best)
+        return *best;
+    return std::nullopt;
 }
 
 void finish(const Saved& saved, const std::function<void(Saved)>& done)
@@ -76,7 +148,7 @@ void finish(const Saved& saved, const std::function<void(Saved)>& done)
     done(saved);
 }
 
-void askToReplace(const Saved& saved, std::shared_ptr<MemoryReader> unsaved, std::function<void(Saved)> done)
+void askToReplace(const Saved& saved, std::shared_ptr<MemoryReader> unsaved, uint64_t originalSize, std::function<void(Saved)> done)
 {
     App::get().scenes().emplace<ui::Dialog>(
         gfx::Icon::Download, gfx::color::kPrimaryLight, tr("It's on the SD card already"),
@@ -84,11 +156,16 @@ void askToReplace(const Saved& saved, std::shared_ptr<MemoryReader> unsaved, std
         std::vector<ui::DialogButton>{
             {tr("Cancel"), nullptr},
             {tr("Replace"),
-             [saved, unsaved, done] {
+             [saved, unsaved, originalSize, done] {
                  App::get().scenes().push(ui::ProgressOverlay::start<Expected<void>>(
                      {tr("Saving it to the SD card"), Lane::Io, false, false, gfx::color::kPrimary},
-                     [saved, unsaved](ui::TaskProgress&, const CancelToken&) {
-                         return saveFile(App::get().sd(), saved.path, unsaved->bytes());
+                     [saved, unsaved, originalSize](ui::TaskProgress&, const CancelToken&) -> Expected<void>
+                     {
+                         FileSystem& sd = App::get().sd();
+                         const DirEntry current = TZ_TRY(sd.stat(saved.path));
+                         if (current.isDirectory || current.size != originalSize)
+                             return fail(Errc::Busy, "the download changed while asking to replace it");
+                         return saveFile(sd, saved.path, unsaved->bytes(), true);
                      },
                      [saved, done](Expected<void> replaced) {
                          if (!replaced)
@@ -102,14 +179,18 @@ void askToReplace(const Saved& saved, std::shared_ptr<MemoryReader> unsaved, std
         });
 }
 
-// Downloads the zip, sees what it is and where it goes, and saves it there, unless hold(kind) says to keep it in
-// memory for now, or a file of its name is there already (see askToReplace()). Shows the progress, and errors.
-void fetch(std::string url, std::string title, std::string name, std::string fallbackName, bool (*hold)(ContentKind),
+// Downloads the ZIP and identifies the kind and filename before any SD writes.
+void fetch(std::string url, std::string title, std::string name, std::string fallbackName,
+           const catalog::Item* themezerItem,
            std::function<void(Fetched)> done)
 {
+    DownloadId id;
+    if (themezerItem && themezerItem->hasCanonicalId)
+        id = {themezerItem->id, themezerItem->legacyId};
+
     App::get().scenes().push(ui::ProgressOverlay::start<Expected<Fetched>>(
         {std::move(title), Lane::Network, true, false, gfx::color::kPrimary},
-        [url, name, fallbackName, hold](ui::TaskProgress& task, const CancelToken& token) -> Expected<Fetched> {
+        [url, name, fallbackName, id](ui::TaskProgress& task, const CancelToken& token) -> Expected<Fetched> {
             // the overlay's title says what's downloading; under it, how much of it is in
             net::Request request;
             request.url = url;
@@ -136,22 +217,30 @@ void fetch(std::string url, std::string title, std::string name, std::string fal
             if (!folder)
                 return fail(Errc::Unsupported, "neither a theme, a splash nor badges");
 
-            std::string chosen = !name.empty() ? name : !response.filename.empty() ? response.filename : fallbackName;
-            chosen = path::sanitizeFilename(chosen.empty() ? std::string("download") : chosen);
-            FileSystem& sd = App::get().sd();
-            fetched.saved.path = path::join(folder, std::string(path::stem(chosen)) + ".zip");
-            fetched.saved.size = reader->size();
-            fetched.taken = sd.exists(fetched.saved.path);
-            if (fetched.taken || hold(fetched.saved.kind))
+            const std::string& chosen = !name.empty() ? name : !response.filename.empty() ? response.filename : fallbackName;
+            fetched.id = id;
+            const auto tag = ids::idInFileName(path::stem(chosen));
+            const bool publishedTag = tag && tag->site == ids::Site::Themezer &&
+                                      (ids::themezerPublishedId(tag->id) || ids::legacyThemezerPublishedId(tag->id));
+            std::string filename;
+            if (!id.canonical.empty() || (publishedTag && themezerUrl(url)))
             {
-                fetched.unsaved = std::move(reader);
-                return fetched;
+                filename = ids::normalizeThemezerZipFilename(chosen, id.canonical);
+                if (id.canonical.empty() && publishedTag)
+                {
+                    auto headerId = ids::themezerPublishedId(tag->id);
+                    if (headerId && ids::matchesThemezerDownload(filename, *headerId, {}, {}))
+                        fetched.id.canonical = std::move(*headerId);
+                }
             }
-            task.setStatus(tr("Saving it to the SD card"));
-            TZ_CHECK(sd.createDirectories(folder));
-            // from the download's own buffer: a copy would need its size again, and the app closes when it can't
-            // have it
-            TZ_CHECK(saveFile(sd, fetched.saved.path, reader->bytes()));
+            else
+            {
+                const std::string safe = path::sanitizeFilename(chosen.empty() ? "download" : chosen);
+                filename = std::string(path::stem(safe)) + ".zip";
+            }
+            fetched.saved.path = path::join(folder, filename);
+            fetched.saved.size = reader->size();
+            fetched.unsaved = std::move(reader);
             return fetched;
         },
         [done](Expected<Fetched> fetched) {
@@ -168,30 +257,34 @@ void fetch(std::string url, std::string title, std::string name, std::string fal
         }));
 }
 
-// Saves a download held in memory, asking first when a file of its name is there.
+// Scan and save on the same SD worker the startup migration uses, so the two can't race for a destination.
 void save(const Fetched& fetched, std::function<void(Saved)> done)
 {
-    if (fetched.taken)
-    {
-        askToReplace(fetched.saved, fetched.unsaved, std::move(done));
-        return;
-    }
-    const Saved saved = fetched.saved;
-    const std::shared_ptr<MemoryReader> data = fetched.unsaved;
-    App::get().scenes().push(ui::ProgressOverlay::start<Expected<void>>(
+    App::get().scenes().push(ui::ProgressOverlay::start<Expected<std::optional<DirEntry>>>(
         {tr("Saving it to the SD card"), Lane::Io, false, false, gfx::color::kPrimary},
-        [saved, data](ui::TaskProgress&, const CancelToken&) -> Expected<void> {
+        [fetched](ui::TaskProgress&, const CancelToken&) -> Expected<std::optional<DirEntry>> {
             FileSystem& sd = App::get().sd();
-            TZ_CHECK(sd.createDirectories(std::string(path::parent(saved.path))));
-            return saveFile(sd, saved.path, data->bytes());
+            TZ_CHECK(sd.createDirectories(path::parent(fetched.saved.path)));
+            auto existing = TZ_TRY(existingDownload(sd, fetched));
+            if (existing)
+                return existing;
+            TZ_CHECK(saveFile(sd, fetched.saved.path, fetched.unsaved->bytes(), false));
+            return std::nullopt;
         },
-        [saved, done](Expected<void> written) {
-            if (!written)
+        [fetched, done](Expected<std::optional<DirEntry>> result) {
+            if (!result)
             {
-                showError(downloadError(written.error()));
+                showError(downloadError(result.error()));
                 return;
             }
-            finish(saved, done);
+            if (*result)
+            {
+                Saved target = fetched.saved;
+                target.path = path::join(path::parent(target.path), (*result)->name);
+                askToReplace(target, fetched.unsaved, (*result)->size, done);
+            }
+            else
+                finish(fetched.saved, done);
         }));
 }
 
@@ -276,32 +369,23 @@ std::string downloadName(const Saved& saved)
 }
 
 void downloadToSd(std::string url, std::string title, std::string name, std::string fallbackName,
-                  std::function<void(Saved)> done)
+                  std::function<void(Saved)> done, const catalog::Item* themezerItem)
 {
-    fetch(std::move(url), std::move(title), std::move(name), std::move(fallbackName),
-          [](ContentKind) { return false; }, [done](Fetched fetched) {
-              if (fetched.unsaved)
-                  askToReplace(fetched.saved, std::move(fetched.unsaved), done);
-              else
-                  finish(fetched.saved, done);
+    fetch(std::move(url), std::move(title), std::move(name), std::move(fallbackName), themezerItem, [done](Fetched fetched) { save(fetched, done);
           });
 }
 
 void downloadAndAsk(std::string url, std::string title, std::string name, std::string fallbackName,
-                    std::string displayName)
+                    std::string displayName, const catalog::Item* themezerItem)
 {
-    // badges are saved as they come: they're installed from the Badges tab, all the sets there together
-    fetch(std::move(url), std::move(title), std::move(name), std::move(fallbackName),
-          [](ContentKind kind) { return kind != ContentKind::Badges; },
+    // Badges are saved as they come: they're installed from the Badges tab, all the sets there together.
+    fetch(std::move(url), std::move(title), std::move(name), std::move(fallbackName), themezerItem,
           [displayName](Fetched fetched) {
               const std::string shown = displayName.empty() ? downloadName(fetched.saved) : displayName;
               if (fetched.saved.kind != ContentKind::Badges)
                   askWhatToDo(fetched, shown);
-              else if (fetched.unsaved)
-                  askToReplace(fetched.saved, std::move(fetched.unsaved),
-                               [shown](Saved saved) { badgesSaved(saved, shown); });
               else
-                  finish(fetched.saved, [shown](Saved saved) { badgesSaved(saved, shown); });
+                  save(fetched, [shown](Saved saved) { badgesSaved(saved, shown); });
           });
 }
 
