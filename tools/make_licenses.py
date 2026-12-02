@@ -142,10 +142,16 @@ ENTRIES = [
     entry("Lucide", "the app's icons (gfx/icons)", LUCIDE + "\n\nThe parts that come from Feather:\n\n" + FEATHER,
           "The app's icons are drawn from Lucide (https://lucide.dev), the icon set the Themezer website uses.",
           lic="ISC; parts from Feather, MIT"),
+    entry("Noto Sans", "the Polish, Turkish and Ukrainian letters a console's font may not have",
+          "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)\n\n"
+          + vendored("third_party/noto-cjk/LICENSE"),
+          "`romfs/extra-letters.bcfnt` holds a few letters of Noto Sans 2.015\n"
+          "(https://github.com/notofonts/latin-greek-cyrillic), converted by `tools/font/build.sh`. Noto is a trademark of "
+          "Google Inc.", lic="OFL-1.1"),
     entry("Noto Sans CJK", "the Chinese, Japanese and Korean language names in the settings",
           "Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.\n\n"
           + vendored("third_party/noto-cjk/LICENSE"),
-          "`romfs/language-names.bcfnt` holds a few letters of Noto Sans CJK SC 2.004\n"
+          "`romfs/extra-letters.bcfnt` holds a few letters of Noto Sans CJK SC 2.004\n"
           "(https://github.com/notofonts/noto-cjk), converted by `tools/font/build.sh`. Noto is a trademark of Google Inc.",
           lic="OFL-1.1"),
 ]

@@ -3,26 +3,50 @@
 # Copyright (C) 2026 Themezer-3DS contributors
 """Helpers of tools/font/build.sh.
 
-    names.py letters <language.cpp>    the code points of the CJK letters of the language names, for mkbcfnt -w
+    names.py letters <language.cpp> <lang dir>
+                                       the code points of the CJK letters of the language names, and of the letters and
+                                       quotes of the languages the console hasn't got that its languages don't use,
+                                       for mkbcfnt -w
     names.py trim <in.bcfnt> <out>     cuts the glyph sheet to the rows the glyphs use: mkbcfnt makes it 1024x1024
                                        (512 KB) for any number of glyphs
 """
 
+import json
+import pathlib
 import re
 import struct
 import sys
 
 # gfx/text.cpp draws a name with this font when it has a letter from here on: CJK and Hangul
 FIRST_CJK = 0x2E80
+# the translations of the languages the console has, whose letters its font has: the font's of their regions
+CONSOLE = ["de", "es", "fr", "it", "nl", "pt", "ru"]
+# the ones it hasn't (core/language's numbers from 16)
+OTHERS = ["pl", "tr", "uk"]
 
 
-def letters(path):
+def texts(path):
+    """The English keys and the translations of a romfs/lang file, as one string."""
+    out = []
+    for key, value in json.load(open(path, encoding="utf-8")).items():
+        out += [key] + (value if isinstance(value, list) else [value])
+    return "".join(out)
+
+
+def letters(path, lang):
     text = open(path, encoding="utf-8").read()
     names = re.findall(r'\{\d+, "[^"]+", "([^"]+)"\}', text)
-    found = sorted({ord(c) for name in names for c in name if ord(c) >= FIRST_CJK})
+    found = {ord(c) for name in names for c in name if ord(c) >= FIRST_CJK}
     if not found:
         sys.exit(f"{path}: no CJK language names")
-    print(" ".join(str(c) for c in found))
+    lang = pathlib.Path(lang)
+    known = set("".join(texts(lang / f"{code}.json") for code in CONSOLE))
+    new = "".join(names) + "".join(texts(lang / f"{code}.json") for code in OTHERS)
+    # the Russian alphabet is in every console's font, also the capitals its texts happen not to use
+    found |= {ord(c) for c in new if c not in known and ord(c) >= 0x100 and not "А" <= c <= "я"}
+    # first, so glyph 0, which mkbcfnt makes the font's stand-in for a missing letter: never one gfx/text.cpp asks for
+    found.add(ord("?"))
+    print(" ".join(str(c) for c in sorted(found)))
 
 
 def trim(source, target):
@@ -73,8 +97,8 @@ def trim(source, target):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "letters":
-        letters(sys.argv[2])
+    if len(sys.argv) == 4 and sys.argv[1] == "letters":
+        letters(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 4 and sys.argv[1] == "trim":
         trim(sys.argv[2], sys.argv[3])
     else:

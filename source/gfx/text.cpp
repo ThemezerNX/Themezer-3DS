@@ -36,12 +36,15 @@ float baseLineFeed = 30.0f;
 float capitalsMiddle = 15.5f;
 float baseline = 25.0f;
 
-// romfs:/language-names.bcfnt (tools/font): the letters of the language names in CJK, which a console's font may not
-// have; loaded the first time one is drawn
+// romfs:/extra-letters.bcfnt (tools/font): the letters of the language names in CJK, and the ones Polish, Turkish and
+// Ukrainian need beyond the console languages', which a console's font may not have; loaded the first time one is drawn
 C2D_Font namesFont = nullptr;
 bool namesFontTried = false;
 float namesScale = 1.0f;
 float namesBaseline = 25.0f;
+// a letter from it in the app's text is drawn this much bigger: its capitals are 14 pixels high (Noto Sans', 0.714 of
+// its 20-pixel em), the console font's 19
+constexpr float kExtraScale = 19.0f / 14.3f;
 
 // Results of ellipsize and wrap, which lists ask for every frame with the same arguments.
 std::unordered_map<std::string, std::string> ellipsized;
@@ -64,10 +67,32 @@ float advance(C2D_Font from, float scale, char32_t codePoint, float size)
     return info ? info->charWidth * scale * size : 0.0f;
 }
 
+C2D_Font languageNamesFont();
+
+// whether the font hasn't got the letter and extra-letters.bcfnt has: asked for each letter drawn, so remembered
+std::unordered_map<char32_t, bool> extraLetters;
+bool anyExtra = false; // one of them is from there
+
+bool fromExtra(char32_t codePoint)
+{
+    if (codePoint < 0x100 || !haveFont)
+        return false;
+    auto [at, added] = extraLetters.try_emplace(codePoint, false);
+    if (added && C2D_FontGlyphIndexFromCodePoint(font, codePoint) == C2D_FontGetInfo(font)->alterCharIndex)
+    {
+        C2D_Font extra = languageNamesFont();
+        at->second = extra && C2D_FontGlyphIndexFromCodePoint(extra, codePoint) != C2D_FontGetInfo(extra)->alterCharIndex;
+        anyExtra = anyExtra || at->second;
+    }
+    return at->second;
+}
+
 float advance(char32_t codePoint, float size)
 {
     if (!haveFont)
         return 8.0f * size;
+    if (fromExtra(codePoint))
+        return advance(namesFont, namesScale, codePoint, size * kExtraScale);
     return advance(font, fontScale, codePoint, size);
 }
 
@@ -110,7 +135,39 @@ void drawLine(std::string_view line, float x, float y, float size, Color color, 
 
 void drawLine(std::string_view line, float x, float y, float size, Color color, Align align)
 {
-    drawLine(line, x, y, size, color, align, font, textWidth(line, size));
+    const float width = textWidth(line, size);
+    if (!anyExtra)
+        return drawLine(line, x, y, size, color, align, font, width);
+    if (align == Align::Center)
+        x -= width / 2;
+    else if (align == Align::Right)
+        x -= width;
+    // in runs of the font and of the extra letters, the latter on the font's baseline
+    size_t start = 0, i = 0;
+    bool extra = false;
+    float runWidth = 0;
+    while (start < line.size())
+    {
+        const size_t at = i;
+        const char32_t c = i < line.size() ? utf::decodeNext(line, i) : 0;
+        const bool cExtra = c && fromExtra(c);
+        if (c && (at == start || cExtra == extra))
+        {
+            extra = cExtra;
+            runWidth += advance(c, size);
+            continue;
+        }
+        const std::string_view run = line.substr(start, at - start);
+        if (extra)
+            drawLine(run, x, y + (baseline - namesBaseline * kExtraScale) * size, size * kExtraScale, color, Align::Left,
+                     namesFont, runWidth);
+        else
+            drawLine(run, x, y, size, color, Align::Left, font, runWidth);
+        x += runWidth;
+        start = at;
+        i = at;
+        runWidth = 0;
+    }
 }
 
 bool hasCjk(std::string_view text)
@@ -127,7 +184,7 @@ C2D_Font languageNamesFont()
     if (!namesFontTried)
     {
         namesFontTried = true;
-        namesFont = C2D_FontLoad("romfs:/language-names.bcfnt");
+        namesFont = C2D_FontLoad("romfs:/extra-letters.bcfnt");
         if (namesFont)
         {
             const FINF_s* info = C2D_FontGetInfo(namesFont);
@@ -136,7 +193,7 @@ C2D_Font languageNamesFont()
         }
         else
         {
-            LOG_WARN("font: the language names' didn't load");
+            LOG_WARN("font: the extra letters' didn't load");
         }
     }
     return namesFont;
@@ -203,6 +260,8 @@ void exitText()
         C2D_FontFree(namesFont);
     namesFont = nullptr;
     namesFontTried = false;
+    extraLetters.clear();
+    anyExtra = false;
 }
 
 void beginTextFrame()
