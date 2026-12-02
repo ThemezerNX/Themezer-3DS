@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/io.hpp"
+#include "core/language.hpp"
 #include "core/qr_camera.hpp"
 #include "domain/library.hpp"
 #include "services/catalog.hpp"
@@ -47,6 +48,7 @@ struct Config
     library::Sort splashSort = library::Sort::Name;
     library::Sort badgeSort = library::Sort::Name;
     QrCamera qrCamera = QrCamera::OuterRight;
+    int language = kSystemLanguage; // the app's, in place of the console's (core/language); used from the next start
     int lastTab = 0;
 
     // Missing or broken settings keep their defaults.

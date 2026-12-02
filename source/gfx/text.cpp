@@ -23,16 +23,25 @@ constexpr size_t kCacheLimit = 384;
 constexpr const char* kEllipsis = "…";
 
 C2D_TextBuf frameBuffer = nullptr;
-// the console's own font (nullptr), or for Chinese and Korean their region's, which consoles from elsewhere have too but
-// don't use: theirs hasn't got those letters
+// the console's own font (nullptr), or the one of the app's language's region, which consoles from elsewhere have too
+// but don't use: a European console's hasn't got Chinese and Korean letters, nor may theirs have another language's
 C2D_Font font = nullptr;
 bool haveFont = false;
+bool languageFont = true; // font is the language's, or the console's has its letters
 // citro2d draws a font scaled to 30 pixels a line (its cells' height): the console's own is, the others aren't
 float fontScale = 1.0f;
 // the font's measures at size 1: its line, and the middle of its capitals below the line's top (the console's font
 // has its baseline 25 pixels down and capitals 19 pixels high)
 float baseLineFeed = 30.0f;
 float capitalsMiddle = 15.5f;
+float baseline = 25.0f;
+
+// romfs:/language-names.bcfnt (tools/font): the letters of the language names in CJK, which a console's font may not
+// have; loaded the first time one is drawn
+C2D_Font namesFont = nullptr;
+bool namesFontTried = false;
+float namesScale = 1.0f;
+float namesBaseline = 25.0f;
 
 // Results of ellipsize and wrap, which lists ask for every frame with the same arguments.
 std::unordered_map<std::string, std::string> ellipsized;
@@ -49,12 +58,17 @@ std::string cacheKey(std::string_view text, float width, float size, int lines)
     return key;
 }
 
+float advance(C2D_Font from, float scale, char32_t codePoint, float size)
+{
+    const charWidthInfo_s* info = C2D_FontGetCharWidthInfo(from, C2D_FontGlyphIndexFromCodePoint(from, codePoint));
+    return info ? info->charWidth * scale * size : 0.0f;
+}
+
 float advance(char32_t codePoint, float size)
 {
     if (!haveFont)
         return 8.0f * size;
-    const charWidthInfo_s* info = C2D_FontGetCharWidthInfo(font, C2D_FontGlyphIndexFromCodePoint(font, codePoint));
-    return info ? info->charWidth * fontScale * size : 0.0f;
+    return advance(font, fontScale, codePoint, size);
 }
 
 bool breaksAnywhere(char32_t c)
@@ -64,26 +78,68 @@ bool breaksAnywhere(char32_t c)
            (c >= 0xFF00 && c <= 0xFFEF);
 }
 
+// the region of the system font a console of the region has: theirs for China, Korea and Taiwan, one for the others
+CFG_Region fontRegion(CFG_Region region)
+{
+    return region == CFG_REGION_CHN || region == CFG_REGION_KOR || region == CFG_REGION_TWN ? region : CFG_REGION_USA;
+}
+
 // TextShadows alive
 int shadows = 0;
 
-void drawLine(std::string_view line, float x, float y, float size, Color color, Align align)
+// width: the line's, measured in the font (citro2d draws each font scaled to 30 pixels a line)
+void drawLine(std::string_view line, float x, float y, float size, Color color, Align align, C2D_Font from,
+              float width)
 {
     if (line.empty() || !frameBuffer)
         return;
     C2D_Text text;
     const std::string copy(line); // C2D wants a terminated string
-    C2D_TextFontParse(&text, font, frameBuffer, copy.c_str());
+    C2D_TextFontParse(&text, from, frameBuffer, copy.c_str());
     if (align == Align::Center)
-        x -= textWidth(line, size) / 2;
+        x -= width / 2;
     else if (align == Align::Right)
-        x -= textWidth(line, size);
+        x -= width;
     color = faded(color);
     // parsed once and drawn twice, as the frame has room for so many glyphs
     if (shadows > 0)
         C2D_DrawText(&text, C2D_WithColor, std::round(x) + 1, std::round(y) + 1, 0.0f, size, size,
                      withAlpha(rgba(0, 0, 0, 200), static_cast<float>(color >> 24) / 255.0f));
     C2D_DrawText(&text, C2D_WithColor, std::round(x), std::round(y), 0.0f, size, size, color);
+}
+
+void drawLine(std::string_view line, float x, float y, float size, Color color, Align align)
+{
+    drawLine(line, x, y, size, color, align, font, textWidth(line, size));
+}
+
+bool hasCjk(std::string_view text)
+{
+    size_t i = 0;
+    while (i < text.size())
+        if (utf::decodeNext(text, i) >= 0x2E80) // tools/font/names.py's FIRST_CJK
+            return true;
+    return false;
+}
+
+C2D_Font languageNamesFont()
+{
+    if (!namesFontTried)
+    {
+        namesFontTried = true;
+        namesFont = C2D_FontLoad("romfs:/language-names.bcfnt");
+        if (namesFont)
+        {
+            const FINF_s* info = C2D_FontGetInfo(namesFont);
+            namesScale = 30.0f / info->tglp->cellHeight;
+            namesBaseline = info->tglp->baselinePos * namesScale;
+        }
+        else
+        {
+            LOG_WARN("font: the language names' didn't load");
+        }
+    }
+    return namesFont;
 }
 
 } // namespace
@@ -98,35 +154,41 @@ TextShadow::~TextShadow()
     --shadows;
 }
 
-void initText()
+void initText(int language)
 {
     frameBuffer = C2D_TextBufNew(kFrameGlyphs);
     fontEnsureMapped();
-    u8 language = CFG_LANGUAGE_EN;
-    CFGU_GetSystemLanguage(&language);
+    // JPN, USA, EUR and AUS consoles share one font: the language's own region's, or one of theirs
     const CFG_Region region = language == CFG_LANGUAGE_ZH   ? CFG_REGION_CHN
                               : language == CFG_LANGUAGE_TW ? CFG_REGION_TWN
                               : language == CFG_LANGUAGE_KO ? CFG_REGION_KOR
                                                             : CFG_REGION_USA;
-    if (region != CFG_REGION_USA)
-    {
-        font = C2D_FontLoadSystem(region);
-        if (!font)
-            LOG_WARN("font: region %d's didn't load, %lu bytes of linear memory free", region,
-                     static_cast<unsigned long>(linearSpaceFree()));
-    }
+    // nullptr for the console's own region's, which is the system font; also a Chinese or Korean console's font for
+    // another language, whose letters it hasn't all got
+    u8 consoleRegion = CFG_REGION_USA;
+    CFGU_SecureInfoGetRegion(&consoleRegion);
+    font = C2D_FontLoadSystem(region);
+    languageFont = font || fontRegion(static_cast<CFG_Region>(consoleRegion)) == fontRegion(region);
+    if (!languageFont)
+        LOG_WARN("font: region %d's didn't load, %lu bytes of linear memory free", region,
+                 static_cast<unsigned long>(linearSpaceFree()));
     haveFont = font || fontGetSystemFont();
     if (haveFont)
     {
         const FINF_s* info = C2D_FontGetInfo(font);
         fontScale = 30.0f / info->tglp->cellHeight;
         baseLineFeed = info->lineFeed * fontScale;
-        const float baseline = info->tglp->baselinePos * fontScale;
+        baseline = info->tglp->baselinePos * fontScale;
         // the console's own also when its system archives haven't got the other (emulators)
         LOG_INFO("font: %s, cells %u high, baseline %u, lines %d", font ? "the language's region's" : "the console's",
                  info->tglp->cellHeight, info->tglp->baselinePos, info->lineFeed);
         capitalsMiddle = baseline - baseline * 0.76f / 2;
     }
+}
+
+bool hasLanguageFont()
+{
+    return languageFont;
 }
 
 void exitText()
@@ -137,6 +199,10 @@ void exitText()
     if (font)
         C2D_FontFree(font);
     font = nullptr;
+    if (namesFont)
+        C2D_FontFree(namesFont);
+    namesFont = nullptr;
+    namesFontTried = false;
 }
 
 void beginTextFrame()
@@ -298,6 +364,20 @@ float drawText(std::string_view text, float x, float y, float size, Color color,
     const std::string shown = maxWidth > 0 ? ellipsize(text, maxWidth, size) : std::string(text);
     drawLine(shown, x, y, size, color, align);
     return textWidth(shown, size);
+}
+
+float drawLanguageName(std::string_view name, float x, float y, float size, Color color, Align align)
+{
+    C2D_Font names = hasCjk(name) ? languageNamesFont() : nullptr;
+    if (!names)
+        return drawText(name, x, y, size, color, align);
+    float width = 0;
+    size_t i = 0;
+    while (i < name.size())
+        width += advance(names, namesScale, utf::decodeNext(name, i), size);
+    // its baseline on the app font's
+    drawLine(name, x, y + (baseline - namesBaseline) * size, size, color, align, names, width);
+    return width;
 }
 
 float drawWrapped(std::string_view text, float x, float y, float width, float size, Color color, int maxLines,

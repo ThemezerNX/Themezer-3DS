@@ -21,7 +21,10 @@ enum class Align : uint8_t
     Right,
 };
 
-void initText();
+void initText(int language);
+// The font has the letters of initText()'s language: it isn't when its region's font didn't load (an emulator without
+// the console's system archives, or no memory left).
+bool hasLanguageFont();
 void exitText();
 void beginTextFrame();
 
@@ -37,6 +40,10 @@ float textMiddle(float top, float size);
 // or the right edge depending on align. It's drawn from a whole pixel, which keeps it sharp. Returns the width drawn.
 float drawText(std::string_view text, float x, float y, float size, Color color, Align align = Align::Left,
                float maxWidth = 0);
+
+// A language's name in itself (core/language), as drawText. One in Chinese, Japanese or Korean is drawn with the
+// app's own font of those names, as the console's may not have their letters.
+float drawLanguageName(std::string_view name, float x, float y, float size, Color color, Align align = Align::Left);
 
 // Wrapped to width, at most maxLines lines (0 for no limit; the last one ends in "…" when cut).
 // Returns the height drawn.

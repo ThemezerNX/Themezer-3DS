@@ -3,9 +3,9 @@
 
 #include "app/strings.hpp"
 
+#include "core/language.hpp"
 #include "core/plural.hpp"
 
-#include <3ds.h>
 #include <algorithm>
 #include <jansson.h>
 #include <string>
@@ -20,43 +20,12 @@ namespace
 // a text's forms: one, or a plural's (trn())
 std::unordered_map<std::string, std::vector<std::string>> translations;
 const char* language = "en";
-
-const char* languageCode(int language)
-{
-    switch (language)
-    {
-    case CFG_LANGUAGE_JP:
-        return "ja";
-    case CFG_LANGUAGE_FR:
-        return "fr";
-    case CFG_LANGUAGE_DE:
-        return "de";
-    case CFG_LANGUAGE_IT:
-        return "it";
-    case CFG_LANGUAGE_ES:
-        return "es";
-    case CFG_LANGUAGE_ZH:
-        return "zh-Hans";
-    case CFG_LANGUAGE_KO:
-        return "ko";
-    case CFG_LANGUAGE_NL:
-        return "nl";
-    case CFG_LANGUAGE_PT:
-        return "pt";
-    case CFG_LANGUAGE_RU:
-        return "ru";
-    case CFG_LANGUAGE_TW:
-        return "zh-Hant";
-    default:
-        return "en";
-    }
-}
 } // namespace
 
-void loadTranslations(int systemLanguage)
+void loadTranslations(int shown)
 {
     translations.clear();
-    language = languageCode(systemLanguage);
+    language = languageCode(shown);
     const std::string path = std::string("romfs:/lang/") + language + ".json";
     json_error_t error;
     json_t* root = json_load_file(path.c_str(), 0, &error);

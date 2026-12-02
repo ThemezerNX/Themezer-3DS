@@ -10,6 +10,7 @@
 #include "domain/badges.hpp"
 #include "gfx/draw.hpp"
 #include "gfx/renderer.hpp"
+#include "gfx/text.hpp"
 #include "scenes/home.hpp"
 #include "services/qr.hpp"
 #include "services/reporter.hpp"
@@ -84,12 +85,8 @@ bool App::init(int argc, char** argv)
 
     u8 language = CFG_LANGUAGE_EN;
     CFGU_GetSystemLanguage(&language);
-    language_ = language;
+    systemLanguage_ = language_ = language;
     loadTranslations(language_);
-
-    if (!gfx::init())
-        return false;
-    gfx::loadIcons();
 
     auto sd = Archive::openSdmc();
     if (!sd)
@@ -100,10 +97,26 @@ bool App::init(int argc, char** argv)
     sd_ = std::move(*sd);
     moveOldAppFolder(*sd_);
     (void)sd_->createDirectories(kAppFolder);
+    // the language chosen in the settings, before anything shows a text
+    config_ = Config::load(*sd_);
+    language_ = shownLanguage(config_.language, systemLanguage_);
+    if (language_ != systemLanguage_)
+        loadTranslations(language_);
+
+    if (!gfx::init(language_))
+        return false;
+    gfx::loadIcons();
+    if (language_ != systemLanguage_ && !gfx::hasLanguageFont())
+    {
+        // the console's font hasn't got the chosen language's letters: the console's language, as before
+        LOG_WARN("language %d: no font for it, back to the console's (%d)", language_, systemLanguage_);
+        language_ = systemLanguage_;
+        loadTranslations(language_);
+    }
+
     lastSession_ = session::takeLastSession(*sd_, kAppFolder);
     session::begin(*sd_, kAppFolder);
     (void)sd_->removeFile(kInstallOncePath);
-    config_ = Config::load(*sd_);
 
     jobs::init();
     // the sounds before the music's thread starts: both take linear memory, and its allocator has no lock
@@ -405,7 +418,7 @@ int App::run(int argc, char** argv)
     {
         // nothing can be shown without the screens or the SD card; say so on the console's own error screen
         errorConf error;
-        errorInit(&error, ERROR_TEXT, static_cast<CFG_Language>(language_));
+        errorInit(&error, ERROR_TEXT, static_cast<CFG_Language>(systemLanguage_));
         errorText(&error, tr("Themezer couldn't start: the SD card can't be read."));
         errorDisp(&error);
         shutdown();

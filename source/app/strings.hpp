@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Themezer-3DS contributors
 
-// Translations. The English text is the key: tr("Install") gives the text in the console's language when a
+// Translations. The English text is the key: tr("Install") gives the text in the app's language (the console's, or the one chosen in the settings) when a
 // translation file has it (romfs:/lang/<code>.json, an object of English to translated text), and the English
 // otherwise. "{}" in a text is filled in by format(), in order. The keys are the string literals in tr(), trf() and
 // trn(), which tools/i18n.py finds: give them literals, not variables.
@@ -14,7 +14,8 @@
 namespace tz
 {
 
-void loadTranslations(int systemLanguage);
+// The texts of a language (a console's number for it, core/language), in place of the ones loaded before.
+void loadTranslations(int shown);
 const char* tr(const char* english);
 
 // Replaces each "{}" in pattern with the next argument.

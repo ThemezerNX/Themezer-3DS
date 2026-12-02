@@ -69,7 +69,7 @@ Color mix(Color a, Color b, float t)
     return result;
 }
 
-bool init()
+bool init(int language)
 {
     gfxInitDefault();
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE))
@@ -80,7 +80,7 @@ bool init()
     topTarget = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     bottomTarget = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     startTick = svcGetSystemTick();
-    initText();
+    initText(language);
     return topTarget && bottomTarget;
 }
 

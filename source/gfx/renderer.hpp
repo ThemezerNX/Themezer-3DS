@@ -18,7 +18,8 @@ enum class Screen : uint8_t
     Bottom,
 };
 
-bool init();
+// language: the app's (core/language), whose letters the text font has to have
+bool init(int language);
 void exit();
 
 // A frame: beginFrame, then each screen's drawing between beginScreen calls, then endFrame. The frame waits for
