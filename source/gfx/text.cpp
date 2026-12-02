@@ -36,8 +36,9 @@ float baseLineFeed = 30.0f;
 float capitalsMiddle = 15.5f;
 float baseline = 25.0f;
 
-// romfs:/extra-letters.bcfnt (tools/font): the letters of the language names in CJK, and the ones Polish, Turkish and
-// Ukrainian need beyond the console languages', which a console's font may not have; loaded the first time one is drawn
+// romfs:/extra-letters.bcfnt (tools/font): the language names' letters in CJK and Latin-1, and the ones Polish, Turkish
+// and Ukrainian need beyond the console languages', which a console's font may not have; loaded the first time one is
+// drawn
 C2D_Font namesFont = nullptr;
 bool namesFontTried = false;
 float namesScale = 1.0f;
@@ -75,7 +76,7 @@ bool anyExtra = false; // one of them is from there
 
 bool fromExtra(char32_t codePoint)
 {
-    if (codePoint < 0x100 || !haveFont)
+    if (codePoint < 0x80 || !haveFont)
         return false;
     auto [at, added] = extraLetters.try_emplace(codePoint, false);
     if (added && C2D_FontGlyphIndexFromCodePoint(font, codePoint) == C2D_FontGetInfo(font)->alterCharIndex)

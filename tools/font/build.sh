@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Themezer-3DS contributors
 #
-# Rebuilds romfs/extra-letters.bcfnt: the letters of the Chinese, Japanese and Korean language names in the settings
-# (core/language.cpp), and the Polish, Turkish and Ukrainian ones the console's languages don't use, from Noto Sans CJK,
+# Rebuilds romfs/extra-letters.bcfnt: the letters of the language names in the settings (core/language.cpp) in Chinese,
+# Japanese, Korean and Latin-1, and the Polish, Turkish and Ukrainian ones the console's languages don't use, from Noto,
 # as a console's font may not have them (gfx/text.cpp uses this font for a letter its font hasn't got).
 #
 #     tools/font/build.sh

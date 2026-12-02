@@ -4,7 +4,7 @@
 """Helpers of tools/font/build.sh.
 
     names.py letters <language.cpp> <lang dir>
-                                       the code points of the CJK letters of the language names, and of the letters and
+                                       the code points of the CJK and Latin-1 letters of the language names, and of the letters and
                                        quotes of the languages the console hasn't got that its languages don't use,
                                        for mkbcfnt -w
     names.py trim <in.bcfnt> <out>     cuts the glyph sheet to the rows the glyphs use: mkbcfnt makes it 1024x1024
@@ -43,6 +43,8 @@ def letters(path, lang):
     known = set("".join(texts(lang / f"{code}.json") for code in CONSOLE))
     new = "".join(names) + "".join(texts(lang / f"{code}.json") for code in OTHERS)
     # the Russian alphabet is in every console's font, also the capitals its texts happen not to use
+    # the names' Latin-1 letters (ñ, ç, ê, ü), which a Chinese, Korean or Taiwanese console's font may not have
+    found |= {ord(c) for name in names for c in name if 0x80 <= ord(c) < 0x100}
     found |= {ord(c) for c in new if c not in known and ord(c) >= 0x100 and not "А" <= c <= "я"}
     # first, so glyph 0, which mkbcfnt makes the font's stand-in for a missing letter: never one gfx/text.cpp asks for
     found.add(ord("?"))
