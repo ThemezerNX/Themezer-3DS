@@ -314,7 +314,7 @@ private:
         {Setting::Sounds, tr("Sound effects"), tr("A sound as you move, open and choose")},
         {Setting::BrowseSource, tr("Browse"), tr("Or SELECT on the globe tab")},
         {Setting::CheckForUpdates, tr("Check for updates"), tr("When the app starts, it looks for a new version")},
-        {Setting::ItemUpdates, tr("SD card update check"),
+        {Setting::ItemUpdates, tr("Check for item updates"),
          tr("When the app starts, it looks for newer versions of your downloads")},
         {Setting::Camera, tr("Scanner camera"), tr("The camera that reads QR codes")},
         {Setting::Language, tr("Language"), tr("System follows the console's language")},
