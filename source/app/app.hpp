@@ -43,6 +43,7 @@ public:
     // The app's language (core/language): the one chosen in the settings when it started, or the console's.
     int language() const { return language_; }
     int systemLanguage() const { return systemLanguage_; } // the console's
+    int startLanguage() const { return startLanguage_; }   // the setting's when it started, also when it fell back
     const char* appPath() const { return appPath_; }
     // Started from the Homebrew Launcher as a 3dsx, rather than installed.
     bool homebrew() const { return homebrew_; }
@@ -118,6 +119,7 @@ private:
     ui::SceneStack scenes_;
     int language_ = 1;
     int systemLanguage_ = 1; // the console's
+    int startLanguage_ = -1;
     const char* appPath_ = nullptr;
     bool homebrew_ = false;
     bool quit_ = false;

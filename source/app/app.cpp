@@ -99,6 +99,7 @@ bool App::init(int argc, char** argv)
     (void)sd_->createDirectories(kAppFolder);
     // the language chosen in the settings, before anything shows a text
     config_ = Config::load(*sd_);
+    startLanguage_ = config_.language;
     language_ = shownLanguage(config_.language, systemLanguage_);
     if (language_ != systemLanguage_)
         loadTranslations(language_);

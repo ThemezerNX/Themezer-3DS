@@ -257,8 +257,10 @@ public:
                                : drawText(tr("System"), right, top, metric::kTextNormal, color::kPrimaryLight,
                                           Align::Right)) +
                          12;
-                // the texts are the language's from the next start
-                if (shownLanguage(config.language, App::get().systemLanguage()) != App::get().language())
+                // the texts are the language's from the next start; not for the one chosen when it started, whose font
+                // may have failed to load
+                if (config.language != App::get().startLanguage() &&
+                    shownLanguage(config.language, App::get().systemLanguage()) != App::get().language())
                     detail = tr("Changes when you open the app again");
             }
             else if (row.setting == Setting::BrowseSource || row.setting == Setting::Camera)
