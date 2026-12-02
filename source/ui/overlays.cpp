@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <mutex>
 
 namespace tz::ui
@@ -314,6 +315,9 @@ void Dialog::update(Input& input, float dt)
 
 void Dialog::drawTop()
 {
+    std::optional<gfx::OtherFont::Scope> scope;
+    if (font_)
+        scope.emplace(*font_);
     if (topText_.empty())
     {
         fill(withAlpha(color::kScrim, 0.45f * appear_));
@@ -345,6 +349,9 @@ void Dialog::drawTop()
 
 void Dialog::drawBottom()
 {
+    std::optional<gfx::OtherFont::Scope> scope;
+    if (font_)
+        scope.emplace(*font_);
     fill(withAlpha(color::kScrim, appear_));
     constexpr float kIconSize = 32;
     const float width = metric::kBottomWidth - 24;

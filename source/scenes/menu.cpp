@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 
 namespace tz::scenes
 {
@@ -329,12 +330,19 @@ private:
         if (language == app.startLanguage() || shown == app.language())
             return;
         const char* name = languageName(shown);
-        app.scenes().emplace<ui::Dialog>(
+        // in the new language when its font can be had, the app's otherwise
+        auto font = std::make_unique<gfx::OtherFont>(shown);
+        std::optional<OtherLanguage> texts;
+        if (font->usable())
+            texts.emplace(shown);
+        auto& dialog = app.scenes().emplace<ui::Dialog>(
             Icon::Languages, color::kPrimaryLight, trf("Restart the app to use {}", name ? name : "English"),
             tr("It shows the new language the next time you open it."),
             std::vector<ui::DialogButton>{{tr("Later"), nullptr},
                                           {app.canRelaunch() ? tr("Restart") : tr("Close the app"),
                                            [] { App::get().requestExit(true); }}});
+        if (texts)
+            dialog.setFont(std::move(font));
     }
 
     static const char* cameraName(const Config& config)

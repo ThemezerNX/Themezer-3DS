@@ -110,6 +110,40 @@ CFG_Region fontRegion(CFG_Region region)
     return region == CFG_REGION_CHN || region == CFG_REGION_KOR || region == CFG_REGION_TWN ? region : CFG_REGION_USA;
 }
 
+// JPN, USA, EUR and AUS consoles share one font: the language's own region's, or one of theirs
+CFG_Region languageRegion(int language)
+{
+    return language == CFG_LANGUAGE_ZH   ? CFG_REGION_CHN
+           : language == CFG_LANGUAGE_TW ? CFG_REGION_TWN
+           : language == CFG_LANGUAGE_KO ? CFG_REGION_KOR
+                                         : CFG_REGION_USA;
+}
+
+CFG_Region consoleFontRegion()
+{
+    u8 region = CFG_REGION_USA;
+    CFGU_SecureInfoGetRegion(&region);
+    return fontRegion(static_cast<CFG_Region>(region));
+}
+
+// font's region (fontRegion)
+CFG_Region shownRegion = CFG_REGION_USA;
+
+// Draws with from (nullptr for the console's), with its measures; what was measured in another goes.
+void useFont(C2D_Font from)
+{
+    font = from;
+    const FINF_s* info = C2D_FontGetInfo(font);
+    fontScale = 30.0f / info->tglp->cellHeight;
+    baseLineFeed = info->lineFeed * fontScale;
+    baseline = info->tglp->baselinePos * fontScale;
+    capitalsMiddle = baseline - baseline * 0.76f / 2;
+    extraLetters.clear();
+    anyExtra = false;
+    ellipsized.clear();
+    wrapped.clear();
+}
+
 // TextShadows alive
 int shadows = 0;
 
@@ -216,32 +250,68 @@ void initText(int language)
 {
     frameBuffer = C2D_TextBufNew(kFrameGlyphs);
     fontEnsureMapped();
-    // JPN, USA, EUR and AUS consoles share one font: the language's own region's, or one of theirs
-    const CFG_Region region = language == CFG_LANGUAGE_ZH   ? CFG_REGION_CHN
-                              : language == CFG_LANGUAGE_TW ? CFG_REGION_TWN
-                              : language == CFG_LANGUAGE_KO ? CFG_REGION_KOR
-                                                            : CFG_REGION_USA;
+    const CFG_Region region = languageRegion(language);
     // nullptr for the console's own region's, which is the system font; also a Chinese or Korean console's font for
     // another language, whose letters it hasn't all got
-    u8 consoleRegion = CFG_REGION_USA;
-    CFGU_SecureInfoGetRegion(&consoleRegion);
     font = C2D_FontLoadSystem(region);
-    languageFont = font || fontRegion(static_cast<CFG_Region>(consoleRegion)) == fontRegion(region);
+    shownRegion = font ? region : consoleFontRegion();
+    languageFont = font || consoleFontRegion() == fontRegion(region);
     if (!languageFont)
         LOG_WARN("font: region %d's didn't load, %lu bytes of linear memory free", region,
                  static_cast<unsigned long>(linearSpaceFree()));
     haveFont = font || fontGetSystemFont();
     if (haveFont)
     {
+        useFont(font);
         const FINF_s* info = C2D_FontGetInfo(font);
-        fontScale = 30.0f / info->tglp->cellHeight;
-        baseLineFeed = info->lineFeed * fontScale;
-        baseline = info->tglp->baselinePos * fontScale;
         // the console's own also when its system archives haven't got the other (emulators)
         LOG_INFO("font: %s, cells %u high, baseline %u, lines %d", font ? "the language's region's" : "the console's",
                  info->tglp->cellHeight, info->tglp->baselinePos, info->lineFeed);
-        capitalsMiddle = baseline - baseline * 0.76f / 2;
     }
+}
+
+OtherFont::OtherFont(int language)
+{
+    // the linear memory left after loading one, for the music, the sounds and the pictures
+    constexpr size_t kKeepFree = 2 * 1024 * 1024;
+    const CFG_Region region = fontRegion(languageRegion(language));
+    if (!haveFont || region == shownRegion)
+    {
+        usable_ = haveFont;
+        return;
+    }
+    swaps_ = usable_ = true;
+    if (region == consoleFontRegion())
+        return; // the console's, mapped already
+    const size_t before = linearSpaceFree();
+    C2D_Font loaded = C2D_FontLoadSystem(region);
+    if (loaded && linearSpaceFree() < kKeepFree)
+    {
+        C2D_FontFree(loaded);
+        loaded = nullptr;
+    }
+    LOG_INFO("font: region %d's for another language %s, %lu bytes of linear memory", region,
+             loaded ? "loaded" : "didn't load", static_cast<unsigned long>(before - linearSpaceFree()));
+    font_ = loaded;
+    swaps_ = usable_ = loaded != nullptr;
+}
+
+OtherFont::~OtherFont()
+{
+    if (font_)
+        C2D_FontFree(font_);
+}
+
+OtherFont::Scope::Scope(const OtherFont& other) : saved_(font), swaps_(other.swaps_)
+{
+    if (swaps_)
+        useFont(other.font_);
+}
+
+OtherFont::Scope::~Scope()
+{
+    if (swaps_)
+        useFont(saved_);
 }
 
 bool hasLanguageFont()

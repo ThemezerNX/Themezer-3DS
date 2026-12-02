@@ -11,6 +11,8 @@
 #include <string_view>
 #include <vector>
 
+struct C2D_Font_s; // citro2d's
+
 namespace tz::gfx
 {
 
@@ -25,6 +27,38 @@ void initText(int language);
 // The font has the letters of initText()'s language: it isn't when its region's font didn't load (an emulator without
 // the console's system archives, or no memory left).
 bool hasLanguageFont();
+
+// The font of a language other than the app's, for a few texts in it (a dialog's): its region's system font when the
+// app's font is another region's, loaded while it lives (a Chinese or Korean one takes megabytes of linear memory).
+class OtherFont
+{
+public:
+    explicit OtherFont(int language);
+    ~OtherFont();
+    OtherFont(const OtherFont&) = delete;
+    OtherFont& operator=(const OtherFont&) = delete;
+    // Its letters can be drawn: the app's font has them, or the other one loaded and left enough memory.
+    bool usable() const { return usable_; }
+
+    // drawText and the others draw with it while one lives (and is usable)
+    class Scope
+    {
+    public:
+        explicit Scope(const OtherFont& other);
+        ~Scope();
+        Scope(const Scope&) = delete;
+        Scope& operator=(const Scope&) = delete;
+
+    private:
+        C2D_Font_s* saved_;
+        bool swaps_;
+    };
+
+private:
+    C2D_Font_s* font_ = nullptr; // nullptr for the console's
+    bool usable_ = false;
+    bool swaps_ = false; // it isn't the app's
+};
 void exitText();
 void beginTextFrame();
 

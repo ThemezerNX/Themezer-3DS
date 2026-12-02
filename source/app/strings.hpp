@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -17,6 +18,22 @@ namespace tz
 // The texts of a language (a console's number for it, core/language), in place of the ones loaded before.
 void loadTranslations(int shown);
 const char* tr(const char* english);
+
+// While it lives, tr() and the others give another language's texts (a console's number for it), for a few texts that
+// are copied before it goes (a dialog's): English for the ones it hasn't got. The app's texts stay loaded, as scenes
+// keep pointers into them. On the main thread only.
+class OtherLanguage
+{
+public:
+    explicit OtherLanguage(int other);
+    ~OtherLanguage();
+    OtherLanguage(const OtherLanguage&) = delete;
+    OtherLanguage& operator=(const OtherLanguage&) = delete;
+
+private:
+    struct Texts;
+    std::unique_ptr<Texts> saved_;
+};
 
 // Replaces each "{}" in pattern with the next argument.
 std::string format(std::string_view pattern, std::initializer_list<std::string_view> args);

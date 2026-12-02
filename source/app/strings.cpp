@@ -10,6 +10,7 @@
 #include <jansson.h>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace tz
@@ -18,14 +19,15 @@ namespace tz
 namespace
 {
 // a text's forms: one, or a plural's (trn())
-std::unordered_map<std::string, std::vector<std::string>> translations;
+using Table = std::unordered_map<std::string, std::vector<std::string>>;
+Table appTexts;
+// the app's texts, or an OtherLanguage's while it lives
+Table* translations = &appTexts;
 const char* language = "en";
-} // namespace
 
-void loadTranslations(int shown)
+void load(Table& translations, const char* language)
 {
     translations.clear();
-    language = languageCode(shown);
     const std::string path = std::string("romfs:/lang/") + language + ".json";
     json_error_t error;
     json_t* root = json_load_file(path.c_str(), 0, &error);
@@ -55,19 +57,46 @@ void loadTranslations(int shown)
     }
     json_decref(root);
 }
+} // namespace
+
+void loadTranslations(int shown)
+{
+    language = languageCode(shown);
+    load(appTexts, language);
+}
+
+struct OtherLanguage::Texts
+{
+    Table table;
+    Table* translations;
+    const char* language;
+};
+
+OtherLanguage::OtherLanguage(int other) : saved_(std::make_unique<Texts>())
+{
+    load(saved_->table, languageCode(other));
+    saved_->translations = std::exchange(translations, &saved_->table);
+    saved_->language = std::exchange(language, languageCode(other));
+}
+
+OtherLanguage::~OtherLanguage()
+{
+    translations = saved_->translations;
+    language = saved_->language;
+}
 
 const char* tr(const char* english)
 {
-    if (translations.empty())
+    if (translations->empty())
         return english;
-    auto it = translations.find(english);
-    return it == translations.end() ? english : it->second.front().c_str();
+    auto it = translations->find(english);
+    return it == translations->end() ? english : it->second.front().c_str();
 }
 
 const char* trPlural(const char* one, const char* other, unsigned long count)
 {
-    auto it = translations.find(other);
-    if (it == translations.end())
+    auto it = translations->find(other);
+    if (it == translations->end())
         return count == 1 ? one : other;
     const std::vector<std::string>& forms = it->second;
     return forms[std::min(pluralForm(language, count), forms.size() - 1)].c_str();

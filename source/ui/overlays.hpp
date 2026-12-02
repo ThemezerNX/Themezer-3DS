@@ -7,6 +7,7 @@
 
 #include "core/cancel.hpp"
 #include "gfx/draw.hpp"
+#include "gfx/text.hpp"
 #include "sys/jobs.hpp"
 #include "sys/net.hpp"
 #include "sys/thread.hpp"
@@ -86,6 +87,8 @@ public:
            std::vector<DialogButton> buttons);
     // Text the top screen shows instead of the page under the dialog, under its heading, scrolled with up and down.
     void setTopText(std::string heading, std::string text);
+    // Draws its texts with this font, as they're in another language than the app's (gfx::OtherFont); it goes with it.
+    void setFont(std::unique_ptr<gfx::OtherFont> font) { font_ = std::move(font); }
     void update(Input& input, float dt) override;
     void drawTop() override;
     void drawBottom() override;
@@ -101,6 +104,7 @@ private:
     std::vector<DialogButton> buttons_;
     std::string topHeading_;
     std::string topText_;
+    std::unique_ptr<gfx::OtherFont> font_;
     int topLine_ = 0;     // the first line the top screen shows
     int topLastLine_ = 0; // the most topLine_ can be, from the last draw
     float appear_ = 0;
