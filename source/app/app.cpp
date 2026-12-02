@@ -24,7 +24,9 @@
 
 #include <3ds.h>
 #include <algorithm>
+#include <cstring>
 #include <ctime>
+#include <string_view>
 
 namespace tz
 {
@@ -258,7 +260,47 @@ void App::themeChanged(bool needsRestart)
     restartNeeded_ = restartNeeded_ || needsRestart;
 }
 
-void App::requestExit()
+namespace
+{
+
+constexpr std::string_view kSdmc = "sdmc:";
+
+// Luma3DS's homebrew loader, which the Homebrew Launcher also tells what to load next (its loaders/rosalina.c)
+Result connectHomebrewLoader(Handle* handle)
+{
+    return svcConnectToPort(handle, "hb:ldr");
+}
+
+// The 3dsx the loader starts the next time, a path on the SD card without "sdmc:".
+Result setHomebrewTarget(Handle loader, const char* path)
+{
+    u32* cmdbuf = getThreadCommandBuffer();
+    cmdbuf[0] = IPC_MakeHeader(2, 0, 2);
+    cmdbuf[1] = IPC_Desc_StaticBuffer(std::strlen(path) + 1, 0);
+    cmdbuf[2] = reinterpret_cast<u32>(path);
+    const Result rc = svcSendSyncRequest(loader);
+    return R_SUCCEEDED(rc) ? static_cast<Result>(cmdbuf[1]) : rc;
+}
+
+} // namespace
+
+bool App::canRelaunch() const
+{
+    if (!homebrew_)
+        return true;
+    // the loader starts its title again as a 3dsx closes (the run flag), loading what it was told: from 3dslink or
+    // another launcher, there's no path on the SD card or no such loader
+    if (!appPath_ || !std::string_view(appPath_).starts_with(kSdmc) ||
+        !(envGetSystemRunFlags() & RUNFLAG_APTCHAINLOAD))
+        return false;
+    Handle loader = 0;
+    if (R_FAILED(connectHomebrewLoader(&loader)))
+        return false;
+    svcCloseHandle(loader);
+    return true;
+}
+
+void App::requestExit(bool relaunch)
 {
     if (autopilot::keepsAppOpen())
     {
@@ -267,6 +309,8 @@ void App::requestExit()
     }
     if (!themeChanged_ && !badgesChanged_)
     {
+        if (relaunch && canRelaunch())
+            afterExit_ = AfterExit::Relaunch;
         quit_ = true;
         return;
     }
@@ -460,6 +504,19 @@ int App::run(int argc, char** argv)
     }
 
     const AfterExit after = afterExit_;
+    if (after == AfterExit::Relaunch)
+    {
+        // takes effect as APT closes in shutdown()
+        Handle loader = 0;
+        if (!homebrew_)
+            aptSetChainloaderToSelf();
+        else if (R_SUCCEEDED(connectHomebrewLoader(&loader)))
+        {
+            if (R_FAILED(setHomebrewTarget(loader, appPath_ + kSdmc.size())))
+                LOG_WARN("the homebrew loader didn't take the app's path");
+            svcCloseHandle(loader);
+        }
+    }
     shutdown();
     if (after == AfterExit::Restart)
         APT_HardwareResetAsync();

@@ -58,7 +58,11 @@ public:
     void badgesChanged() { badgesChanged_ = true; }
 
     // Closes the app, first asking how to show a changed theme or badges (HOME asks it too while there is one).
-    void requestExit();
+    // relaunch: start it again after, when it can (canRelaunch) and nothing asks for a reboot instead.
+    void requestExit(bool relaunch = false);
+    // Whether the app can start itself again as it closes: an installed CIA always, a 3dsx when Luma3DS's homebrew
+    // loader started it from the SD card (it then loads the path it's given rather than the Homebrew Launcher).
+    bool canRelaunch() const;
 
     // A newer release, once the update check found one.
     const std::optional<update::Release>& availableUpdate() const { return update_; }
@@ -132,6 +136,7 @@ private:
         Nothing,
         ReloadHome,
         Restart,
+        Relaunch, // the app again (canRelaunch)
     } afterExit_ = AfterExit::Nothing;
     std::optional<update::Release> update_;
     std::optional<report::Report> lastSession_; // how the last session ended badly, to offer to share

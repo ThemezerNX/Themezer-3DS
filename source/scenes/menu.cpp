@@ -332,7 +332,9 @@ private:
         app.scenes().emplace<ui::Dialog>(
             Icon::Languages, color::kPrimaryLight, trf("Restart the app to use {}", name ? name : "English"),
             tr("It shows the new language the next time you open it."),
-            std::vector<ui::DialogButton>{{tr("Later"), nullptr}, {tr("Close the app"), [] { App::get().requestExit(); }}});
+            std::vector<ui::DialogButton>{{tr("Later"), nullptr},
+                                          {app.canRelaunch() ? tr("Restart") : tr("Close the app"),
+                                           [] { App::get().requestExit(true); }}});
     }
 
     static const char* cameraName(const Config& config)
