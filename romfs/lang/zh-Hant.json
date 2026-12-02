@@ -329,6 +329,8 @@
   "Or SELECT on the globe tab": "或在地球分頁按 SELECT",
   "Check for updates": "檢查更新",
   "When the app starts, it looks for a new version": "應用程式啟動時檢查是否有新版本",
+  "SD card update check": "檢查SD卡內容更新",
+  "When the app starts, it looks for newer versions of your downloads": "應用程式啟動時檢查你下載的內容是否有新版本",
   "Scanner camera": "掃描相機",
   "The camera that reads QR codes": "用於讀取 QR Code 的相機",
   "Language": "語言",

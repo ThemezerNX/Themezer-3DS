@@ -298,6 +298,7 @@ private:
         Sounds,
         BrowseSource,
         CheckForUpdates,
+        ItemUpdates,
         Camera,
         Language,
     };
@@ -309,12 +310,14 @@ private:
         const char* detail;
     };
 
-    const std::array<Row, 7> rows_{{
+    const std::array<Row, 8> rows_{{
         {Setting::BackgroundMusic, tr("Background music"), tr("Themezer's own tune while you browse")},
         {Setting::PreviewMusic, tr("Music in previews"), tr("A theme's music plays with its preview")},
         {Setting::Sounds, tr("Sound effects"), tr("A sound as you move, open and choose")},
         {Setting::BrowseSource, tr("Browse"), tr("Or SELECT on the globe tab")},
         {Setting::CheckForUpdates, tr("Check for updates"), tr("When the app starts, it looks for a new version")},
+        {Setting::ItemUpdates, tr("SD card update check"),
+         tr("When the app starts, it looks for newer versions of your downloads")},
         {Setting::Camera, tr("Scanner camera"), tr("The camera that reads QR codes")},
         {Setting::Language, tr("Language"), tr("System follows the console's language")},
     }};
@@ -345,6 +348,8 @@ private:
             return config.sounds;
         case Setting::CheckForUpdates:
             return config.checkForUpdates;
+        case Setting::ItemUpdates:
+            return config.checkItemUpdates;
         case Setting::BrowseSource:
         case Setting::Camera:
         case Setting::Language:
@@ -381,6 +386,9 @@ private:
             break;
         case Setting::CheckForUpdates:
             config.checkForUpdates = !config.checkForUpdates;
+            break;
+        case Setting::ItemUpdates:
+            config.checkItemUpdates = !config.checkItemUpdates;
             break;
         case Setting::Camera:
             config.qrCamera = nextQrCamera(config.qrCamera, QrScanner::hasOuterLeftCamera());

@@ -41,7 +41,8 @@ struct Config
     bool backgroundMusic = true;
     bool previewMusic = true; // a theme's music plays in its preview
     bool sounds = true;       // the UI's own sounds
-    bool checkForUpdates = true;
+    bool checkForUpdates = true;  // a new version of the app
+    bool checkItemUpdates = true; // newer versions of the SD card's downloads, on Themezer
     catalog::Source browseSource = catalog::Source::Themezer;
     catalog::Order browseOrder = catalog::Order::Newest;
     library::Sort themeSort = library::Sort::Name;

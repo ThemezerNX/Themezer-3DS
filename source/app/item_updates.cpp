@@ -36,6 +36,8 @@ struct Checked
 
 void App::checkItemUpdates()
 {
+    if (!config_.checkItemUpdates)
+        return;
     struct Scan
     {
         std::vector<updates::Download> downloads;

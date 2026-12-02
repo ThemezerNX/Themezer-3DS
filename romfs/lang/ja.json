@@ -329,6 +329,8 @@
   "Or SELECT on the globe tab": "または地球儀タブでSELECT",
   "Check for updates": "アップデートを確認",
   "When the app starts, it looks for a new version": "起動時に新しいバージョンを確認します",
+  "SD card update check": "SDカードのアップデート確認",
+  "When the app starts, it looks for newer versions of your downloads": "起動時にダウンロードしたアイテムの新しいバージョンを確認します",
   "Scanner camera": "スキャナのカメラ",
   "The camera that reads QR codes": "QRコードを読み取るカメラ",
   "Language": "言語",

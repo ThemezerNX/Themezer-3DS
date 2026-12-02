@@ -105,6 +105,7 @@ Config Config::load(FileSystem& sd)
     readBool(root, "previewMusic", config.previewMusic);
     readBool(root, "sounds", config.sounds);
     readBool(root, "checkForUpdates", config.checkForUpdates);
+    readBool(root, "checkItemUpdates", config.checkItemUpdates);
     if (const char* source = json_string_value(json_object_get(root, "browse")))
         config.browseSource = catalog::parseSource(source).value_or(config.browseSource);
     if (const char* order = json_string_value(json_object_get(root, "browseSort")))
@@ -132,6 +133,7 @@ Expected<void> Config::save(FileSystem& sd) const
     json_object_set_new(root, "previewMusic", json_boolean(previewMusic));
     json_object_set_new(root, "sounds", json_boolean(sounds));
     json_object_set_new(root, "checkForUpdates", json_boolean(checkForUpdates));
+    json_object_set_new(root, "checkItemUpdates", json_boolean(checkItemUpdates));
     json_object_set_new(root, "browse", json_string(catalog::sourceKey(browseSource)));
     json_object_set_new(root, "browseSort", json_string(catalog::orderKey(browseOrder)));
     json_object_set_new(root, "themeSort", json_string(sortName(themeSort)));

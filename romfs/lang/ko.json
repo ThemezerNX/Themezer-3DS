@@ -329,6 +329,8 @@
   "Or SELECT on the globe tab": "또는 지구본 탭에서 SELECT",
   "Check for updates": "업데이트 확인",
   "When the app starts, it looks for a new version": "앱을 시작할 때 새 버전을 확인해요",
+  "SD card update check": "SD 카드 업데이트 확인",
+  "When the app starts, it looks for newer versions of your downloads": "앱을 시작할 때 다운로드한 항목의 새 버전을 확인해요",
   "Scanner camera": "스캐너 카메라",
   "The camera that reads QR codes": "QR 코드를 읽는 카메라",
   "Language": "언어",
