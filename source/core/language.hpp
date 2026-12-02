@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Themezer-3DS contributors
 
 // The languages the app can be shown in, and the setting that picks one instead of the console's. A language is the
-// console's number for it (CFG_LANGUAGE_*, written out here so the host tests don't need libctru).
+// console's number for it (CFG_LANGUAGE_*, written out here so the host tests don't need libctru), or for one the
+// console hasn't got (Polish, Turkish, Ukrainian) a number from 16: past the SMDH's 16 titles, so an item's is English.
 
 #pragma once
 

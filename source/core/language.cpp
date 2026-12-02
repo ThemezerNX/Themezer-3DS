@@ -19,7 +19,7 @@ struct Language
 };
 
 // the settings' order: each by its name in English, as the owner of a console finds it
-constexpr std::array<Language, 12> kLanguages{{
+constexpr std::array<Language, 15> kLanguages{{
     {1, "en", "English"},
     {3, "de", "Deutsch"},
     {5, "es", "Español"},
@@ -28,8 +28,11 @@ constexpr std::array<Language, 12> kLanguages{{
     {0, "ja", "日本語"},
     {7, "ko", "한국어"},
     {8, "nl", "Nederlands"},
+    {16, "pl", "Polski"},
     {9, "pt", "Português"},
     {10, "ru", "Русский"},
+    {17, "tr", "Türkçe"},
+    {18, "uk", "Українська"},
     {6, "zh-Hans", "简体中文"},
     {11, "zh-Hant", "繁體中文"},
 }};

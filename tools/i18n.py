@@ -22,7 +22,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "source"
 LANG = ROOT / "romfs" / "lang"
 # app/strings.cpp's codes, and how many plural forms each has
-LANGUAGES = {"ja": 1, "fr": 2, "de": 2, "it": 2, "es": 2, "zh-Hans": 1, "ko": 1, "nl": 2, "pt": 2, "ru": 3, "zh-Hant": 1}
+LANGUAGES = {"ja": 1, "fr": 2, "de": 2, "it": 2, "es": 2, "zh-Hans": 1, "ko": 1, "nl": 2, "pt": 2, "ru": 3, "zh-Hant": 1,
+             "pl": 3, "tr": 2, "uk": 3}
 
 TOKEN = re.compile(
     r'(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<string>"(?:[^"\\\n]|\\.)*")|(?P<char>\'(?:[^\'\\\n]|\\.)+\')'

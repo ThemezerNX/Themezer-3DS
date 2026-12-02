@@ -21,11 +21,13 @@ TEST(language_parse)
         language = nextLanguage(language);
         ++count;
     } while (language != kSystemLanguage && count < 100);
-    CHECK(count == 13); // System and twelve languages
+    CHECK(count == 16); // System and fifteen languages
     CHECK(std::string_view(languageKey(kSystemLanguage)) == "system");
     CHECK(*parseLanguage("zh-Hans") == 6);
     CHECK(*parseLanguage("zh-Hant") == 11);
     CHECK(*parseLanguage("en") == 1);
+    CHECK(*parseLanguage("pl") == 16);
+    CHECK(*parseLanguage("uk") == 18);
 }
 
 TEST(language_unknown_is_system)
@@ -51,4 +53,9 @@ TEST(language_order)
     CHECK(nextLanguage(42) == 1);
     CHECK(std::string_view(languageName(7)) == "한국어");
     CHECK(std::string_view(languageCode(11)) == "zh-Hant");
+    CHECK(nextLanguage(8) == 16); // Nederlands, Polski
+    CHECK(nextLanguage(10) == 17); // Русский, Türkçe, Українська
+    CHECK(nextLanguage(17) == 18);
+    CHECK(std::string_view(languageCode(17)) == "tr");
+    CHECK(std::string_view(languageName(16)) == "Polski");
 }
