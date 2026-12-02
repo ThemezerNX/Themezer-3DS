@@ -8,7 +8,7 @@ using namespace tz;
 
 TEST(plural_two_forms)
 {
-    for (const char* language : {"en", "de", "es", "it", "nl", "pt"})
+    for (const char* language : {"en", "de", "es", "it", "nl", "pt", "tr"})
     {
         CHECK_EQ(pluralForm(language, 1), 0u);
         CHECK_EQ(pluralForm(language, 0), 1u);
@@ -30,11 +30,24 @@ TEST(plural_one_form)
 
 TEST(plural_russian)
 {
-    // 1 значок, 2 значка, 5 значков
-    for (unsigned long count : {1ul, 21ul, 101ul})
-        CHECK_EQ(pluralForm("ru", count), 0u);
-    for (unsigned long count : {2ul, 4ul, 22ul, 24ul})
-        CHECK_EQ(pluralForm("ru", count), 1u);
-    for (unsigned long count : {0ul, 5ul, 11ul, 12ul, 14ul, 25ul, 111ul})
-        CHECK_EQ(pluralForm("ru", count), 2u);
+    // 1 значок, 2 значка, 5 значков; Ukrainian alike
+    for (const char* language : {"ru", "uk"})
+    {
+        for (unsigned long count : {1ul, 21ul, 101ul})
+            CHECK_EQ(pluralForm(language, count), 0u);
+        for (unsigned long count : {2ul, 4ul, 22ul, 24ul})
+            CHECK_EQ(pluralForm(language, count), 1u);
+        for (unsigned long count : {0ul, 5ul, 11ul, 12ul, 14ul, 25ul, 111ul})
+            CHECK_EQ(pluralForm(language, count), 2u);
+    }
+}
+
+TEST(plural_polish)
+{
+    // 1 motyw, 2 motywy, 5 motywów: 21 and 101 too
+    CHECK_EQ(pluralForm("pl", 1), 0u);
+    for (unsigned long count : {2ul, 4ul, 22ul, 24ul, 102ul})
+        CHECK_EQ(pluralForm("pl", count), 1u);
+    for (unsigned long count : {0ul, 5ul, 11ul, 12ul, 14ul, 21ul, 25ul, 101ul, 112ul})
+        CHECK_EQ(pluralForm("pl", count), 2u);
 }
