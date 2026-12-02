@@ -312,7 +312,7 @@ private:
     const std::array<Row, 7> rows_{{
         {Setting::BackgroundMusic, tr("Background music"), tr("Themezer's own tune while you browse")},
         {Setting::PreviewMusic, tr("Music in previews"), tr("A theme's music plays with its preview")},
-        {Setting::Sounds, tr("Sounds"), tr("A sound as you move, open and choose")},
+        {Setting::Sounds, tr("Sound effects"), tr("A sound as you move, open and choose")},
         {Setting::BrowseSource, tr("Browse"), tr("Or SELECT on the globe tab")},
         {Setting::CheckForUpdates, tr("Check for updates"), tr("When the app starts, it looks for a new version")},
         {Setting::Camera, tr("Scanner camera"), tr("The camera that reads QR codes")},
