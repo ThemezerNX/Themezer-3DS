@@ -282,6 +282,22 @@ Result setHomebrewTarget(Handle loader, const char* path)
     return R_SUCCEEDED(rc) ? static_cast<Result>(cmdbuf[1]) : rc;
 }
 
+// The next 3dsx's arguments: argc, then each argument ending in a NUL, in a buffer of the launcher's size
+Result setHomebrewArgv(Handle loader, const char* path)
+{
+    alignas(4) static char buffer[0x400];
+    std::memset(buffer, 0, sizeof(buffer));
+    const u32 argc = 1;
+    std::memcpy(buffer, &argc, sizeof(argc));
+    std::strncpy(buffer + sizeof(argc), path, sizeof(buffer) - sizeof(argc) - 1);
+    u32* cmdbuf = getThreadCommandBuffer();
+    cmdbuf[0] = IPC_MakeHeader(3, 0, 2);
+    cmdbuf[1] = IPC_Desc_StaticBuffer(sizeof(buffer), 1);
+    cmdbuf[2] = reinterpret_cast<u32>(buffer);
+    const Result rc = svcSendSyncRequest(loader);
+    return R_SUCCEEDED(rc) ? static_cast<Result>(cmdbuf[1]) : rc;
+}
+
 } // namespace
 
 bool App::canRelaunch() const
@@ -514,6 +530,9 @@ int App::run(int argc, char** argv)
         {
             if (R_FAILED(setHomebrewTarget(loader, appPath_ + kSdmc.size())))
                 LOG_WARN("the homebrew loader didn't take the app's path");
+            // its own argv[0] too, which the loader may have cleared; it starts without when this fails
+            else if (R_FAILED(setHomebrewArgv(loader, appPath_)))
+                LOG_WARN("the homebrew loader didn't take the app's arguments");
             svcCloseHandle(loader);
         }
     }
