@@ -218,6 +218,7 @@ public:
             sfx::play(sfx::Sound::Close);
             App::get().saveConfig();
             close();
+            askToRestart();
             return;
         }
         if (event == ui::ListView::Event::Activated)
@@ -245,7 +246,6 @@ public:
             const Row& row = rows_[index];
             const float middle = y + h / 2;
             float right = x + w - 18;
-            const char* detail = row.detail;
             if (row.setting == Setting::Language)
             {
                 icon(Icon::Languages, x + 18, std::round(middle - metric::kIcon / 2), metric::kIcon,
@@ -257,11 +257,6 @@ public:
                                : drawText(tr("System"), right, top, metric::kTextNormal, color::kPrimaryLight,
                                           Align::Right)) +
                          12;
-                // the texts are the language's from the next start; not for the one chosen when it started, whose font
-                // may have failed to load
-                if (config.language != App::get().startLanguage() &&
-                    shownLanguage(config.language, App::get().systemLanguage()) != App::get().language())
-                    detail = tr("Changes when you open the app again");
             }
             else if (row.setting == Setting::BrowseSource || row.setting == Setting::Camera)
             {
@@ -282,7 +277,7 @@ public:
             }
             drawText(row.label, x + 44, textTop(middle - 7.5f, metric::kTextNormal), metric::kTextNormal,
                      color::kText, Align::Left, right - x - 44);
-            drawText(detail, x + 44, textTop(middle + 8, metric::kTextSmall), metric::kTextSmall,
+            drawText(row.detail, x + 44, textTop(middle + 8, metric::kTextSmall), metric::kTextSmall,
                      color::kTextDim, Align::Left, right - x - 44);
         }, {}, [](float x, float y, float w, float h, bool down) {
             ui::drawKey(x, y, w, h, color::kSurfaceHigh, down, metric::kRadius);
@@ -323,6 +318,22 @@ private:
         {Setting::Camera, tr("Scanner camera"), tr("The camera that reads QR codes")},
         {Setting::Language, tr("Language"), tr("System follows the console's language")},
     }};
+
+    // The texts and the font are the language's from the next start: scenes keep their texts, and the Chinese and
+    // Korean fonts are loaded once. Not for the one chosen when it started, whose font may have failed to load.
+    static void askToRestart()
+    {
+        App& app = App::get();
+        const int language = app.config().language;
+        const int shown = shownLanguage(language, app.systemLanguage());
+        if (language == app.startLanguage() || shown == app.language())
+            return;
+        const char* name = languageName(shown);
+        app.scenes().emplace<ui::Dialog>(
+            Icon::Languages, color::kPrimaryLight, trf("Restart the app to use {}", name ? name : "English"),
+            tr("It shows the new language the next time you open it."),
+            std::vector<ui::DialogButton>{{tr("Later"), nullptr}, {tr("Close the app"), [] { App::get().requestExit(); }}});
+    }
 
     static const char* cameraName(const Config& config)
     {
