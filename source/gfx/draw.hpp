@@ -35,6 +35,7 @@ enum class Icon : uint16_t
     Restore,
     Sort,
     Globe,
+    Languages,
     Wifi,
     WifiOff,
     Warning,

@@ -45,6 +45,7 @@ constexpr size_t kIconIndex[] = {
     icons_restore_idx,
     icons_sort_idx,
     icons_globe_idx,
+    icons_languages_idx,
     icons_wifi_idx,
     icons_wifi_off_idx,
     icons_warning_idx,

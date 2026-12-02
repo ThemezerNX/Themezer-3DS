@@ -5,6 +5,7 @@
 
 #include "app/app.hpp"
 #include "app/strings.hpp"
+#include "core/language.hpp"
 #include "core/motion.hpp"
 #include "app_version.h"
 #include "gfx/draw.hpp"
@@ -244,7 +245,23 @@ public:
             const Row& row = rows_[index];
             const float middle = y + h / 2;
             float right = x + w - 18;
-            if (row.setting == Setting::BrowseSource || row.setting == Setting::Camera)
+            const char* detail = row.detail;
+            if (row.setting == Setting::Language)
+            {
+                icon(Icon::Languages, x + 18, std::round(middle - metric::kIcon / 2), metric::kIcon,
+                     color::kPrimaryLight);
+                const char* name = languageName(config.language);
+                const float top = textTop(middle, metric::kTextNormal);
+                right -= (name ? drawLanguageName(name, right, top, metric::kTextNormal, color::kPrimaryLight,
+                                                  Align::Right)
+                               : drawText(tr("System"), right, top, metric::kTextNormal, color::kPrimaryLight,
+                                          Align::Right)) +
+                         12;
+                // the texts are the language's from the next start
+                if (shownLanguage(config.language, App::get().systemLanguage()) != App::get().language())
+                    detail = tr("Changes when you open the app again");
+            }
+            else if (row.setting == Setting::BrowseSource || row.setting == Setting::Camera)
             {
                 // a choice, on the right: the site, or the camera
                 const bool site = row.setting == Setting::BrowseSource;
@@ -263,7 +280,7 @@ public:
             }
             drawText(row.label, x + 44, textTop(middle - 7.5f, metric::kTextNormal), metric::kTextNormal,
                      color::kText, Align::Left, right - x - 44);
-            drawText(row.detail, x + 44, textTop(middle + 8, metric::kTextSmall), metric::kTextSmall,
+            drawText(detail, x + 44, textTop(middle + 8, metric::kTextSmall), metric::kTextSmall,
                      color::kTextDim, Align::Left, right - x - 44);
         }, {}, [](float x, float y, float w, float h, bool down) {
             ui::drawKey(x, y, w, h, color::kSurfaceHigh, down, metric::kRadius);
@@ -282,6 +299,7 @@ private:
         BrowseSource,
         CheckForUpdates,
         Camera,
+        Language,
     };
 
     struct Row
@@ -291,13 +309,14 @@ private:
         const char* detail;
     };
 
-    const std::array<Row, 6> rows_{{
+    const std::array<Row, 7> rows_{{
         {Setting::BackgroundMusic, tr("Background music"), tr("Themezer's own tune while you browse")},
         {Setting::PreviewMusic, tr("Music in previews"), tr("A theme's music plays with its preview")},
         {Setting::Sounds, tr("Sounds"), tr("A sound as you move, open and choose")},
         {Setting::BrowseSource, tr("Browse"), tr("Or SELECT on the globe tab")},
         {Setting::CheckForUpdates, tr("Check for updates"), tr("When the app starts, it looks for a new version")},
         {Setting::Camera, tr("Scanner camera"), tr("The camera that reads QR codes")},
+        {Setting::Language, tr("Language"), tr("System follows the console's language")},
     }};
 
     static const char* cameraName(const Config& config)
@@ -328,6 +347,7 @@ private:
             return config.checkForUpdates;
         case Setting::BrowseSource:
         case Setting::Camera:
+        case Setting::Language:
             break;
         }
         return false;
@@ -364,6 +384,9 @@ private:
             break;
         case Setting::Camera:
             config.qrCamera = nextQrCamera(config.qrCamera, QrScanner::hasOuterLeftCamera());
+            break;
+        case Setting::Language:
+            config.language = nextLanguage(config.language);
             break;
         }
     }

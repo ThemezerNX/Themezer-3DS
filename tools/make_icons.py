@@ -57,6 +57,7 @@ ICONS = {
     "restore": "rotate-ccw",
     "sort": "arrow-down-up",
     "globe": "globe",
+    "languages": "languages",
     "wifi": "wifi",
     "wifi_off": "wifi-off",
     "warning": "triangle-alert",
