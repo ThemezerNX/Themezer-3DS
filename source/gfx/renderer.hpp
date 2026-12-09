@@ -5,7 +5,7 @@
 
 #include "gfx/palette.hpp"
 
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
 #include "core/image.hpp"
 #endif
 
@@ -55,7 +55,7 @@ private:
 Color faded(Color color);
 float opacity();
 
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
 // The screens as the last frame left them, laid out as on the console: the top screen, the bottom one centred under
 // it. Call it after beginFrame, which waits for that frame to reach the screens.
 Image captureScreens();

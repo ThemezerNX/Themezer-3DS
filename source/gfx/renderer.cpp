@@ -28,7 +28,7 @@ Screen screen = Screen::Top;
 std::vector<Rect> clips;
 u64 startTick = 0;
 float layerOpacity = 1.0f;
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
 // the framebuffers the frame being drawn goes to, and those the last one went to
 u8* drawnTo[2] = {};
 // the most of the GPU's command buffer a frame used, since takePeakCommandUse()
@@ -95,7 +95,7 @@ void exit()
 void beginFrame()
 {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
     shownIn[0] = drawnTo[0];
     shownIn[1] = drawnTo[1];
 #endif
@@ -122,7 +122,7 @@ void endFrame()
         clips.clear();
         applyClip();
     }
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
     // C3D_FrameEnd copies the frame into the framebuffers that aren't showing; they show once it's done
     drawnTo[0] = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, nullptr, nullptr);
     drawnTo[1] = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, nullptr, nullptr);
@@ -190,7 +190,7 @@ float time()
     return static_cast<float>(svcGetSystemTick() - startTick) / static_cast<float>(SYSCLOCK_ARM11);
 }
 
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
 float takePeakCommandUse()
 {
     const float peak = peakCommandUse;
@@ -199,7 +199,7 @@ float takePeakCommandUse()
 }
 #endif
 
-#ifdef TZ_DEVTOOLS
+#if defined(TZ_DEVTOOLS) || defined(TZ_SHOT)
 Image captureScreens()
 {
     constexpr int kTop = 400;

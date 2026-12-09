@@ -27,9 +27,49 @@
 #include <cstring>
 #include <ctime>
 #include <string_view>
+#ifdef TZ_SHOT
+#include "core/image.hpp"
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 namespace tz
 {
+
+#ifdef TZ_SHOT
+namespace
+{
+// The website's screenshot: both screens as a PNG (the top one over the bottom one), to port 17491 of the computer
+// that started the app with 3dslink, once everything on them has loaded.
+void sendShot()
+{
+    const auto png = encodePng(gfx::captureScreens());
+    // the sockets are up: the list came over the network
+    if (!png || __3dslink_host.s_addr == 0)
+        return;
+    const int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0)
+        return;
+    sockaddr_in to{};
+    to.sin_family = AF_INET;
+    to.sin_port = htons(17491);
+    to.sin_addr = __3dslink_host;
+    if (connect(sock, reinterpret_cast<sockaddr*>(&to), sizeof(to)) == 0)
+    {
+        for (size_t sent = 0; sent < png->size();)
+        {
+            const ssize_t n = send(sock, png->data() + sent, png->size() - sent, 0);
+            if (n <= 0)
+                break;
+            sent += static_cast<size_t>(n);
+        }
+    }
+    close(sock);
+}
+} // namespace
+#endif
 
 namespace
 {
@@ -103,6 +143,9 @@ bool App::init(int argc, char** argv)
     config_ = Config::load(*sd_);
     startLanguage_ = config_.language;
     language_ = shownLanguage(config_.language, systemLanguage_);
+#ifdef TZ_SHOT
+    language_ = CFG_LANGUAGE_EN; // the website's screenshot is in English, whatever the console's language
+#endif
     if (language_ != systemLanguage_)
         loadTranslations(language_);
 
@@ -495,6 +538,7 @@ int App::run(int argc, char** argv)
     autopilot::start();
     ui::InputReader reader;
     u64 last = osGetTime();
+    [[maybe_unused]] const u64 started = last;
     while (aptMainLoop() && !quit_)
     {
         const u64 now = osGetTime();
@@ -515,6 +559,15 @@ int App::run(int argc, char** argv)
 
         gfx::beginFrame();
         autopilot::frameStarted();
+#ifdef TZ_SHOT
+        // shortcut: a fixed 30 s for the list, its icons and the blurred backdrop to load; longer on a slow network
+        static bool shotSent = false;
+        if (!shotSent && osGetTime() - started >= 30000)
+        {
+            shotSent = true;
+            sendShot();
+        }
+#endif
         gfx::beginScreen(gfx::Screen::Top);
         scenes_.drawTop();
         gfx::beginScreen(gfx::Screen::Bottom);
