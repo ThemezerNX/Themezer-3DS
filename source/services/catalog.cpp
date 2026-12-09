@@ -64,6 +64,16 @@ Expected<Page> fetchPage(net::Client& client, Source source, Kind kind, int page
 {
     if (source == Source::ThemePlaza)
         return themeplaza::fetchPage(client, kind, page, query, cancel);
+#ifdef TZ_SHOT
+    // the website's screenshot: themes of original art only, the first (selected) with music
+    if (kind == Kind::Themes)
+    {
+        Page shot;
+        for (const char* id : {"1B328", "1A2B7", "1AB1F", "1B33F", "1B334", "1B335", "1B339", "1B331", "1B336", "1AB1E"})
+            shot.items.push_back(TZ_TRY(themezer::findById(client, id, cancel)).item);
+        return shot;
+    }
+#endif
     return themezer::fetchPage(client, kind, page, query, order, cancel);
 }
 

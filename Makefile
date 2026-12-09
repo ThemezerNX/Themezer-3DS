@@ -7,6 +7,8 @@
 #   make test       build and run the unit tests on this computer, and check the translations (tools/i18n.py)
 #   make send       send the 3dsx to a console waiting in the Homebrew Launcher
 #   make preview    open the 3dsx in the Azahar emulator
+#   make shot       a build for the website's screenshot (SHOT=1, in build/shot and out/shot): it opens on the
+#                   online Themes, listing only a fixed set of themes with original art, with the clock at 12:00
 #   make update-certs  replace romfs/cacert.pem with curl's latest copy of Mozilla's CA list
 #   make clean
 #
@@ -57,6 +59,10 @@ ifeq ($(DEVTOOLS),1)
   BUILD  := build/dev
   OUT    := out/dev
 endif
+ifeq ($(SHOT),1)
+  BUILD  := build/shot
+  OUT    := out/shot
+endif
 SOURCES  := source third_party/zxing-cpp third_party/thumbhash
 INCLUDES := source third_party
 ROMFS    := romfs
@@ -102,6 +108,7 @@ DEFINES  := -D__3DS__ \
             -DAPP_TITLE='"$(APP_TITLE)"' \
             -DUPDATE_URL='"$(UPDATE_URL)"' \
             $(if $(filter 1,$(DEVTOOLS)),-DTZ_DEVTOOLS) \
+            $(if $(filter 1,$(SHOT)),-DTZ_SHOT) \
             $(if $(PKGCONFIG),$(shell $(PKGCONFIG) --cflags-only-other $(PKGS)))
 
 WARNINGS := -Wall -Wextra -Wno-missing-field-initializers -Wno-psabi
@@ -142,13 +149,16 @@ CIA      := $(OUT)/$(TARGET).cia
 MAKEROM    ?= makerom
 BANNERTOOL ?= bannertool
 
-.PHONY: all 3dsx cia test send preview clean update-certs FORCE
+.PHONY: all 3dsx cia shot test send preview clean update-certs FORCE
 
 all: 3dsx cia
 
 3dsx: $(3DSX)
 
 cia: $(CIA)
+
+shot:
+	@$(MAKE) --no-print-directory SHOT=1 3dsx cia
 
 #---------------------------------------------------------------------------------
 # Compiling

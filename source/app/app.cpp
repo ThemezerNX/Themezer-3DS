@@ -445,6 +445,10 @@ void App::updateStatus()
         status_.hour = local->tm_hour;
         status_.minute = local->tm_min;
     }
+#ifdef TZ_SHOT
+    status_.hour = 12; // a neutral time for the website's screenshot
+    status_.minute = 0;
+#endif
 }
 
 void App::shutdown()

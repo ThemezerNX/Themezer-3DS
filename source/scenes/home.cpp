@@ -45,6 +45,11 @@ public:
         const int kind = last < kLocalTabs ? last : last - kLocalTabs;
         localTab_ = kind < kLocalTabs ? kind : 0;
         onlineTab_ = localTab_;
+#ifdef TZ_SHOT
+        online_ = true; // the online Themes, for the website's screenshot
+        localTab_ = onlineTab_ = 0;
+        App::get().config().browseSource = catalog::Source::Themezer;
+#endif
         browse_.selectTab(onlineTab_);
         showTabs();
         page().onShow();
