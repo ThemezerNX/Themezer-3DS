@@ -7,7 +7,8 @@
 #   make test       build and run the unit tests on this computer, and check the translations (tools/i18n.py)
 #   make send       send the 3dsx to a console waiting in the Homebrew Launcher
 #   make preview    open the 3dsx in the Azahar emulator
-#   make shot       a build for the website's screenshot (SHOT=1, in build/shot and out/shot): it opens on the
+#   make shot       a 3dsx for the website's screenshot (SHOT=1, in build/shot and out/shot; no CIA, which would
+#                   replace the installed app): it opens on the
 #                   online Themes, listing only a fixed set of themes with original art, with the clock at 12:00
 #   make update-certs  replace romfs/cacert.pem with curl's latest copy of Mozilla's CA list
 #   make clean
@@ -158,7 +159,7 @@ all: 3dsx cia
 cia: $(CIA)
 
 shot:
-	@$(MAKE) --no-print-directory SHOT=1 3dsx cia
+	@$(MAKE) --no-print-directory SHOT=1 3dsx
 
 #---------------------------------------------------------------------------------
 # Compiling

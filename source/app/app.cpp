@@ -293,6 +293,9 @@ void App::checkForUpdates()
 
 void App::saveConfig()
 {
+#ifdef TZ_SHOT
+    return; // the screenshot build's forced settings (site, tab) never reach the console's own
+#endif
     if (auto saved = config_.save(*sd_); !saved)
         log::writeError("settings", saved.error());
 }
