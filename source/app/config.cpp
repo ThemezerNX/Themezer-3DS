@@ -122,12 +122,19 @@ Config Config::load(FileSystem& sd)
     config.badgeSort = parseSort(json_string_value(json_object_get(root, "badgeSort")), config.badgeSort);
     if (json_t* tab = json_object_get(root, "lastTab"); json_is_integer(tab))
         config.lastTab = static_cast<int>(json_integer_value(tab));
+    // saved before settingsVersion 1: the background music off, once (the user can turn it back on)
+    if (json_integer_value(json_object_get(root, "settingsVersion")) < 1)
+    {
+        config.backgroundMusic = false;
+        config.upgraded = true;
+    }
     json_decref(root);
     return config;
 }
 
 Expected<void> Config::save(FileSystem& sd) const
 {
+    TZ_CHECK(sd.createDirectories(kAppFolder));
     json_t* root = json_object();
     json_object_set_new(root, "backgroundMusic", json_boolean(backgroundMusic));
     json_object_set_new(root, "previewMusic", json_boolean(previewMusic));
@@ -142,12 +149,12 @@ Expected<void> Config::save(FileSystem& sd) const
     json_object_set_new(root, "qrCamera", json_string(qrCameraKey(qrCamera)));
     json_object_set_new(root, "language", json_string(languageKey(language)));
     json_object_set_new(root, "lastTab", json_integer(lastTab));
+    json_object_set_new(root, "settingsVersion", json_integer(kSettingsVersion));
     char* text = json_dumps(root, JSON_INDENT(2) | JSON_SORT_KEYS);
     json_decref(root);
     if (!text)
         return fail(Errc::OutOfMemory);
     const std::string_view content(text);
-    TZ_CHECK(sd.createDirectories(kAppFolder));
     auto result = sd.writeFile(kConfigPath, ByteSpan(reinterpret_cast<const uint8_t*>(content.data()), content.size()));
     free(text);
     return result;

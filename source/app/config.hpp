@@ -36,9 +36,13 @@ constexpr const char* kOldAppFolder = "/3ds/Themezer";
 // Moves the files in kOldAppFolder to kAppFolder, when there's no kAppFolder yet.
 void moveOldAppFolder(FileSystem& sd);
 
+// config.json's settingsVersion, written by every save. 1: background music became off by default, and turned off
+// once for the settings saved before (without a settingsVersion).
+constexpr int kSettingsVersion = 1;
+
 struct Config
 {
-    bool backgroundMusic = true;
+    bool backgroundMusic = false; // the app's own, romfs:/bgm.bcstm; off until it has a real song of its own
     bool previewMusic = true; // a theme's music plays in its preview
     bool sounds = true;       // the UI's own sounds
     bool checkForUpdates = true;  // a new version of the app
@@ -51,6 +55,8 @@ struct Config
     QrCamera qrCamera = QrCamera::OuterRight;
     int language = kSystemLanguage; // the app's, in place of the console's (core/language); used from the next start
     int lastTab = 0;
+    // Not saved: load() changed settings from an older version, to save once.
+    bool upgraded = false;
 
     // Missing or broken settings keep their defaults.
     static Config load(FileSystem& sd);

@@ -250,8 +250,9 @@ ifeq ($(strip $(HOST_PKG)),)
   HOST_PKG    := -I$(HOST_PREFIX)/include -L$(HOST_PREFIX)/lib -lpng -lz -ljansson
 endif
 HOST_CXXFLAGS := -std=c++23 -g -O1 -Wall -Wextra -Wno-missing-field-initializers \
-                 -fsanitize=address,undefined -Isource -Itests
-HOST_SOURCES  := $(shell find tests source/core source/domain -name "*.cpp" 2>/dev/null)
+                 -fsanitize=address,undefined -Isource -Itests -DAPP_NAME='"$(APP_NAME)"'
+HOST_SOURCES  := $(shell find tests source/core source/domain -name "*.cpp" 2>/dev/null) \
+                 source/app/config.cpp source/services/catalog_keys.cpp
 
 test:
 	@mkdir -p $(BUILD)/host
