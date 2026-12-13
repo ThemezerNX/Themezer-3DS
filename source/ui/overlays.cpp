@@ -450,6 +450,13 @@ bool homeHeld()
     return homeHolds > 0;
 }
 
+// Closes here rather than in update(), which only the top scene gets: finish() may have opened a dialog over it.
+void ProgressOverlay::tick(float)
+{
+    if (done_->load())
+        close();
+}
+
 void ProgressOverlay::update(Input& input, float dt)
 {
     approach(appear_, 1, dt, 10);
@@ -462,8 +469,6 @@ void ProgressOverlay::update(Input& input, float dt)
         token_.cancel();
         sfx::play(sfx::Sound::Back);
     }
-    if (done_->load())
-        close();
 }
 
 void ProgressOverlay::drawTop()

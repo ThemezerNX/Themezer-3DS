@@ -312,11 +312,21 @@ TEST(splashes_raw_to_image)
 TEST(splashes_luma_config)
 {
     test::MemoryFs sd;
+    CHECK(!splashes::isOffInLuma(sd));
     CHECK(!*splashes::turnOnInLuma(sd)); // no configuration: nothing to turn on
 
-    sd.put(splashes::kLumaIniPath, test::bytesOf("[boot]\r\nbrightness_level = 4\r\nSplash_Position=OFF \r\n"
-                                                    "splash_duration_ms = 3000\r\n"));
+    const Bytes off = test::bytesOf("[boot]\r\nbrightness_level = 4\r\nSplash_Position=OFF \r\n"
+                                    "splash_duration_ms = 3000\r\n");
+    sd.put(splashes::kLumaIniPath, off);
+    // only reads: the configuration stays as it is, and nothing is written beside it
+    const size_t writes = sd.writes();
+    CHECK(splashes::isOffInLuma(sd));
+    CHECK_EQ(sd.writes(), writes);
+    CHECK(*sd.readFile(splashes::kLumaIniPath, 0x4000) == off);
+    CHECK(!sd.exists(std::string(splashes::kLumaIniPath) + ".part"));
+    CHECK(!sd.exists(splashes::kLumaBinPath));
     CHECK(*splashes::turnOnInLuma(sd));
+    CHECK(!splashes::isOffInLuma(sd));
     CHECK(*sd.readFile(splashes::kLumaIniPath, 0x4000) ==
           test::bytesOf("[boot]\r\nbrightness_level = 4\r\nsplash_position = before payloads\r\n"
                         "splash_duration_ms = 3000\r\n"));
@@ -324,8 +334,12 @@ TEST(splashes_luma_config)
     CHECK(!*splashes::turnOnInLuma(sd)); // already on
 
     sd.put(splashes::kLumaIniPath, test::bytesOf("splash_position = off"));
+    CHECK(splashes::isOffInLuma(sd));
     CHECK(*splashes::turnOnInLuma(sd));
     CHECK(*sd.readFile(splashes::kLumaIniPath, 0x4000) == test::bytesOf("splash_position = before payloads"));
+
+    sd.put(splashes::kLumaIniPath, test::bytesOf("splash_position = after payloads\n"));
+    CHECK(!splashes::isOffInLuma(sd));
 }
 
 TEST(splashes_luma_config_bin)
@@ -337,14 +351,36 @@ TEST(splashes_luma_config_bin)
     config[0xC] = 0x0F;  // other choices, splash off
     config[0x14] = 0xAB; // the rest stays
     sd.put(splashes::kLumaBinPath, config);
+    const size_t writes = sd.writes();
+    CHECK(splashes::isOffInLuma(sd));
+    CHECK_EQ(sd.writes(), writes);
+    CHECK(*sd.readFile(splashes::kLumaBinPath, 0x1000) == config); // only read
+    CHECK(!sd.exists(std::string(splashes::kLumaBinPath) + ".part"));
     CHECK(*splashes::turnOnInLuma(sd));
+    CHECK(!splashes::isOffInLuma(sd));
+    CHECK(!sd.exists(std::string(splashes::kLumaBinPath) + ".part"));
     Bytes on = config;
     on[0xC] = 0x1F; // before payloads
     CHECK(*sd.readFile(splashes::kLumaBinPath, 0x1000) == on);
     CHECK(!*splashes::turnOnInLuma(sd)); // already on
 
+    config[0xC] = 0x2F; // after payloads
+    sd.put(splashes::kLumaBinPath, config);
+    CHECK(!splashes::isOffInLuma(sd));
+
+    // Luma3DS v11 and later read config.ini only: an old config.bin with splashes off doesn't count when the INI file
+    // has the setting
+    config[0xC] = 0x0F;
+    sd.put(splashes::kLumaBinPath, config);
+    sd.put(splashes::kLumaIniPath, test::bytesOf("[boot]\nsplash_position = before payloads\n"));
+    CHECK(!splashes::isOffInLuma(sd));
+    sd.put(splashes::kLumaIniPath, test::bytesOf("[boot]\nbrightness_level = 4\n")); // without it, config.bin counts
+    CHECK(splashes::isOffInLuma(sd));
+    CHECK(sd.removeFile(splashes::kLumaIniPath).has_value());
+
     config[4] = 1; // format 1.x packs the choices elsewhere
     sd.put(splashes::kLumaBinPath, config);
+    CHECK(!splashes::isOffInLuma(sd));
     CHECK(!*splashes::turnOnInLuma(sd));
     CHECK(*sd.readFile(splashes::kLumaBinPath, 0x1000) == config);
 }

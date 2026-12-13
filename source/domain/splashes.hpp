@@ -63,8 +63,12 @@ struct Files
 };
 Expected<Files> readInstalled(FileSystem& sd);
 
-// Turns on Luma3DS's splashes when its configuration has them off ("Splash: Off" in its boot menu), shown before
-// payloads like the menu's first choice. Whether it changed anything: false too when there is no configuration.
+// Whether Luma3DS's configuration has its splashes off ("Splash: Off" in its boot menu). Only reads: false when they're
+// on (before or after payloads) or there's no configuration it knows.
+bool isOffInLuma(FileSystem& sd);
+// Turns on Luma3DS's splashes when its configuration has them off, shown before payloads like the menu's first
+// choice. Only when the user said so: the app never changes Luma3DS's settings by itself. Whether it changed anything:
+// false too when there is no configuration.
 Expected<bool> turnOnInLuma(FileSystem& sd);
 
 // A raw splash as a picture, for previews of splashes that come without one. nullopt for other formats.

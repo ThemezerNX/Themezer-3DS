@@ -7,6 +7,10 @@
 #include "core/zip.hpp"
 
 #include <algorithm>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace tz::splashes
 {
@@ -48,42 +52,70 @@ Expected<void> replaceConfig(FileSystem& sd, const char* path, ByteSpan data)
 }
 
 // v11 and later read an INI file at boot, and any line it doesn't understand resets it, so only the one line changes.
-Expected<bool> turnOnInIni(FileSystem& sd)
+struct IniSplashLine
 {
-    auto config = sd.readFile(kLumaIniPath, 0x4000);
-    if (!config)
-        return false;
-    std::string text(config->begin(), config->end());
+    size_t start = 0;
+    size_t end = 0; // without its "\r"
+    bool off = false;
+};
+
+std::optional<IniSplashLine> splashLineInIni(const std::string& text)
+{
+    constexpr std::string_view kKey = "splash_position=";
     for (size_t start = 0; start < text.size();)
     {
         const size_t end = std::min(text.find('\n', start), text.size());
         std::string line = text.substr(start, end - start);
         std::erase_if(line, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
-        if (path::equalsIgnoreCase(line, "splash_position=off"))
-        {
-            const size_t cr = text[end - 1] == '\r' ? 1 : 0;
-            text.replace(start, end - cr - start, "splash_position = before payloads");
-            const ByteSpan data(reinterpret_cast<const uint8_t*>(text.data()), text.size());
-            TZ_CHECK(replaceConfig(sd, kLumaIniPath, data));
-            return true;
-        }
+        if (line.size() >= kKey.size() && path::equalsIgnoreCase(std::string_view(line).substr(0, kKey.size()), kKey))
+            return IniSplashLine{start, end - (text[end - 1] == '\r' ? 1 : 0),
+                                 path::equalsIgnoreCase(std::string_view(line).substr(kKey.size()), "off")};
         start = end + 1;
     }
-    return false;
+    return std::nullopt;
+}
+
+std::optional<std::string> readIni(FileSystem& sd)
+{
+    auto config = sd.readFile(kLumaIniPath, 0x4000);
+    if (!config)
+        return std::nullopt;
+    return std::string(config->begin(), config->end());
+}
+
+Expected<bool> turnOnInIni(FileSystem& sd)
+{
+    std::optional<std::string> text = readIni(sd);
+    if (!text)
+        return false;
+    const auto line = splashLineInIni(*text);
+    if (!line || !line->off)
+        return false;
+    text->replace(line->start, line->end - line->start, "splash_position = before payloads");
+    const ByteSpan data(reinterpret_cast<const uint8_t*>(text->data()), text->size());
+    TZ_CHECK(replaceConfig(sd, kLumaIniPath, data));
+    return true;
 }
 
 // v8.1 to v10.3: "CONF", the format version (2.x), then the options as bits. The multi-choice options take two bits
 // each in the word at 0xC; the splash is the third of them (off, before payloads, after payloads). Older versions
-// pack them elsewhere and are left alone.
-Expected<bool> turnOnInBin(FileSystem& sd)
+// pack them elsewhere and are left alone. The configuration when it has splashes off.
+std::optional<Bytes> offBin(FileSystem& sd)
 {
     auto config = sd.readFile(kLumaBinPath, 0x1000);
     if (!config || config->size() < 0x10 || !startsWith(*config, "CONF") || readU16(*config, 4) != 2)
+        return std::nullopt;
+    if (((readU32(*config, 0xC) >> 4) & 3) != 0)
+        return std::nullopt;
+    return std::move(*config);
+}
+
+Expected<bool> turnOnInBin(FileSystem& sd)
+{
+    std::optional<Bytes> config = offBin(sd);
+    if (!config)
         return false;
-    const uint32_t multiOptions = readU32(*config, 0xC);
-    if (((multiOptions >> 4) & 3) != 0)
-        return false;
-    writeU32(config->data() + 0xC, multiOptions | 1u << 4);
+    writeU32(config->data() + 0xC, readU32(*config, 0xC) | 1u << 4);
     TZ_CHECK(replaceConfig(sd, kLumaBinPath, *config));
     return true;
 }
@@ -136,6 +168,15 @@ Expected<Files> readInstalled(FileSystem& sd)
     if (files.top.empty() && files.bottom.empty())
         return fail(Errc::NotFound, "no splash installed");
     return files;
+}
+
+bool isOffInLuma(FileSystem& sd)
+{
+    // v11 and later read only config.ini: a config.bin left from before doesn't count once it has the setting
+    if (std::optional<std::string> text = readIni(sd))
+        if (const auto line = splashLineInIni(*text))
+            return line->off;
+    return offBin(sd).has_value();
 }
 
 Expected<bool> turnOnInLuma(FileSystem& sd)

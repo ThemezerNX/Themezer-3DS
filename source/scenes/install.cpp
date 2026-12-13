@@ -106,10 +106,44 @@ void installTheme(const library::Source& source, const std::string& name, ThemeM
         }));
 }
 
+namespace
+{
+
+// Luma3DS's Splash setting, as its boot menu names it (in English only, so never translated).
+constexpr const char* kLumaSplashOff = "Off";
+constexpr const char* kLumaSplashBefore = "Before payloads";
+
+// Luma3DS's settings change only when the user says so here.
+void askToTurnOnInLuma()
+{
+    App::get().scenes().emplace<ui::Dialog>(
+        gfx::Icon::Splash, gfx::accent::kSplashes.light, tr("Turn on splashes in Luma3DS?"),
+        trf("Luma3DS's Splash setting is {}, so splashes don't show when the console starts. Change it from {} to {}?",
+            kLumaSplashOff, kLumaSplashOff, kLumaSplashBefore),
+        std::vector<ui::DialogButton>{
+            {tr("Not now"), nullptr},
+            {tr("Change"),
+             [] {
+                 jobs::async(
+                     Lane::Io, [](const CancelToken&) { return splashes::turnOnInLuma(App::get().sd()); },
+                     [](Expected<bool> changed) {
+                         if (!changed)
+                             showError(describe(changed.error()));
+                         else if (*changed)
+                             ui::toast(trf("Luma3DS's Splash setting is now {}", kLumaSplashBefore),
+                                       ui::ToastKind::Success);
+                     });
+             }},
+        });
+}
+
+} // namespace
+
 void installSplash(const library::Source& source, const std::string& name, splashes::Screens screens,
                    std::function<void(bool)> done)
 {
     LOG_INFO("install: %s (%llu bytes)", source.path.c_str(), static_cast<unsigned long long>(source.size));
+    // Whether Luma3DS has splashes off: only read here, changed only once the user says so (askToTurnOnInLuma).
     App::get().scenes().push(ui::ProgressOverlay::start<Expected<bool>>(
         {trf("Installing {}", name), Lane::Io, false, false, gfx::accent::kSplashes.solid},
         [source, screens](ui::TaskProgress& progress, const CancelToken&) -> Expected<bool> {
@@ -123,18 +157,19 @@ void installSplash(const library::Source& source, const std::string& name, splas
             if (package.has(splashes::kBottomName))
                 bottom = TZ_TRY(package.read(splashes::kBottomName, splashes::kMaxSize));
             TZ_CHECK(splashes::install(sd, top, bottom, screens));
-            return splashes::turnOnInLuma(sd);
+            return splashes::isOffInLuma(sd);
         },
-        [name, done, site = ids::siteOfFileName(source.fileName)](Expected<bool> turnedOn) {
-            if (!turnedOn)
+        [name, done, site = ids::siteOfFileName(source.fileName)](Expected<bool> offInLuma) {
+            if (!offInLuma)
             {
-                showError(installError(turnedOn.error(), name, site));
+                showError(installError(offInLuma.error(), name, site));
                 done(false);
                 return;
             }
             ui::toast(trf("{} is installed", name), ui::ToastKind::Success);
-            if (*turnedOn)
-                ui::toast(tr("Splashes were off in Luma3DS's settings: they are on now"));
+            // over whatever the caller does next: done() only refreshes or cleans up, it opens nothing
+            if (*offInLuma)
+                askToTurnOnInLuma();
             done(true);
         }));
 }

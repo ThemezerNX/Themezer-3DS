@@ -187,6 +187,7 @@ public:
     }
 
     ~ProgressOverlay() override;
+    void tick(float dt) override;
     void update(Input& input, float dt) override;
     void drawTop() override;
     void drawBottom() override;
