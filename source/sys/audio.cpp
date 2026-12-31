@@ -470,7 +470,7 @@ Expected<void> Playback::run()
     TZ_CHECK(readHeader());
     if (shared_.stopping)
         return {};
-    info_ = TZ_TRY(bcstm::parse(header_));
+    info_ = TZ_TRY(bcstm::parse(header_, source_->size()));
     TZ_CHECK(prepare());
     TZ_CHECK(openChannels());
     // one line a preview, so that browsing doesn't push the rest out of the log an error report sends

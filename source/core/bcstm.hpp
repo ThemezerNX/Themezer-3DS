@@ -58,7 +58,8 @@ struct Info
 
 // Reads the header from the start of the file. header must reach the sample data: kHeaderSize bytes always do.
 // InvalidData for anything that isn't a BCSTM, Unsupported for more than two channels.
-Expected<Info> parse(ByteSpan header);
+// sourceSize is the size of the file or uncompressed zip entry, 0 when unknown.
+Expected<Info> parse(ByteSpan header, uint64_t sourceSize = 0);
 
 constexpr size_t kHeaderSize = 0x4000;
 

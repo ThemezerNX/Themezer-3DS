@@ -43,6 +43,7 @@ struct Request
     // A request with a body is a POST of it, as this content type.
     std::string body;
     std::string bodyType;
+    bool headersOnly = false; // HEAD, e.g. to check the type without downloading the file
 };
 
 struct Response

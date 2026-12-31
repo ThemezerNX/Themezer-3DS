@@ -14,6 +14,7 @@
 #include "ui/list_view.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,7 +56,10 @@ private:
         bool iconShown = false;      // it went into the atlas, which may have made room for others since
         uint8_t detailsFailures = 0; // tried again when it comes into view, a few times
         bool onSd = false;           // already downloaded
+        std::optional<bool> plazaMusic; // checked when selected
         std::shared_ptr<gfx::Picture> thumbHash; // the site's ThumbHash of the preview, drawn, for the backdrop
+
+        bool hasMusic() const { return !item.audioUrl.empty() || plazaMusic.value_or(false); }
     };
 
     enum class State : uint8_t
@@ -104,6 +108,8 @@ private:
     ui::ListView list_;
     gfx::IconAtlas atlas_;
     Previews previews_;
+    JobGuard musicCheck_;
+    uint64_t musicCheckKey_ = 0;
     CancelToken token_; // cancelled when the page goes, or when the list is replaced
     // used only on the network lane's one worker, so never by two threads at once
     std::shared_ptr<net::Client> client_ = std::make_shared<net::Client>();

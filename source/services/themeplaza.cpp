@@ -54,6 +54,17 @@ catalog::Item itemOf(std::string_view id)
     return item;
 }
 
+bool hasMusic(net::Client& client, const std::string& downloadUrl, const CancelToken& cancel)
+{
+    net::Request request;
+    request.url = downloadUrl + "/bgm";
+    request.headersOnly = true;
+    request.cancel = &cancel;
+    // Even a theme without music gets HTTP 200 (audio/wav). Only an Ogg preview confirms music.
+    const auto response = client.get(request);
+    return response && (response->contentType == "audio/ogg" || response->contentType == "application/ogg");
+}
+
 Expected<catalog::Page> parsePage(ByteSpan json, int page)
 {
     json_error_t error;

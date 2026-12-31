@@ -382,7 +382,7 @@ struct Transfer
             error = Error{Errc::InvalidData, 0, "content type \"" + contentType + "\" from " + request.url};
             return false;
         }
-        if (contentLength)
+        if (contentLength && !request.headersOnly)
         {
             if (*contentLength > request.maxSize)
             {
@@ -549,7 +549,9 @@ void configure(CURL* easy, Transfer& transfer, curl_slist* headers, char* errorT
     // GitHub's API refuses requests without one
     curl_easy_setopt(easy, CURLOPT_USERAGENT, APP_NAME "/" APP_VERSION);
     curl_easy_setopt(easy, CURLOPT_HTTPHEADER, headers);
-    if (!transfer.request.body.empty())
+    if (transfer.request.headersOnly)
+        curl_easy_setopt(easy, CURLOPT_NOBODY, 1L);
+    else if (!transfer.request.body.empty())
     {
         // not copied: the request outlives the transfer
         curl_easy_setopt(easy, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(transfer.request.body.size()));

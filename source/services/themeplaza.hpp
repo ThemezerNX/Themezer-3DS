@@ -24,6 +24,8 @@ constexpr const char* kSite = "http://themeplaza.art";
 std::string pageUrl(catalog::Kind kind, int page, std::string_view query);
 // The item of an id: everything but what its SMDH says.
 catalog::Item itemOf(std::string_view id);
+// The list and SMDH don't say whether the theme has music. Check the preview's headers.
+bool hasMusic(net::Client& client, const std::string& downloadUrl, const CancelToken& cancel);
 // InvalidData for anything that isn't a page; a search that finds nothing is an empty page.
 Expected<catalog::Page> parsePage(ByteSpan json, int page);
 Expected<catalog::Page> fetchPage(net::Client& client, catalog::Kind kind, int page, std::string_view query,

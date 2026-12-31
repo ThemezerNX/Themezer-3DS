@@ -278,7 +278,7 @@ Expected<void> checkLayout(const Info& info, uint64_t samples, const Block& data
 
 } // namespace
 
-Expected<Info> parse(ByteSpan header)
+Expected<Info> parse(ByteSpan header, uint64_t sourceSize)
 {
     if (!startsWith(header, "CSTM"))
         return fail(Errc::InvalidData, "not a BCSTM");
@@ -289,7 +289,7 @@ Expected<Info> parse(ByteSpan header)
         return fail(Errc::Unsupported, "big endian BCSTM");
     if (byteOrder != kLittleEndian)
         return fail(Errc::InvalidData, "byte order mark " + hex(byteOrder));
-    const uint64_t fileSize = readU32(header.data() + 0x0C);
+    const uint32_t fileSize = readU32(header.data() + 0x0C);
 
     // The INFO block, which must be here whole.
     const Block infoBlock = TZ_TRY(findBlock(header, kInfoBlock, "INFO"));
@@ -320,13 +320,16 @@ Expected<Info> parse(ByteSpan header)
 
     // The DATA block, of which only the header needs to be here.
     const Block dataBlock = TZ_TRY(findBlock(header, kDataBlock, "DATA"));
-    if (dataBlock.offset + dataBlock.size > fileSize)
+    // Some encoders write the wrong file size, so prefer the size of the file or zip entry.
+    const uint64_t end = sourceSize != 0 ? sourceSize : fileSize;
+    if (dataBlock.offset + dataBlock.size > end)
         return fail(Errc::InvalidData, "DATA block past the end of the file");
     if (samples.offset == kNone || samples.type != kSampleData)
         return fail(Errc::InvalidData, "no sample data reference");
     const uint64_t samplesOffset = dataBlock.offset + kBlockHeaderSize + samples.offset;
+    if (samplesOffset > UINT32_MAX)
+        return fail(Errc::InvalidData, "sample offset exceeds 32 bits");
     TZ_CHECK(checkLayout(result, samplesOffset, dataBlock));
-    // within the file's u32 size, as checkLayout found the samples inside the DATA block
     result.dataOffset = static_cast<uint32_t>(samplesOffset);
     return result;
 }

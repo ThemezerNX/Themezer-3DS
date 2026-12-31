@@ -369,6 +369,38 @@ TEST(bcstm_invalid)
     CHECK(invalid(set32(kDataBlock + 4, dataSize - 11)));
 }
 
+TEST(bcstm_source_size)
+{
+    // A silent stereo file of exactly 0x10000 bytes.
+    Synthetic s;
+    s.encoding = bcstm::Encoding::DspAdpcm;
+    s.channels = 2;
+    s.looping = true;
+    s.blockCount = 4;
+    s.blockSamples = 14336;
+    s.lastBlockSamples = 14056;
+    Bytes file = build(s);
+    REQUIRE(file.size() == 0x10000);
+    const ByteSpan header = ByteSpan(file).first(bcstm::kHeaderSize);
+    CHECK(failsWith(bcstm::parse(header, file.size() - 1), Errc::InvalidData));
+    for (uint32_t size : {0x100u, 0x101u}) // reversed, then simply wrong
+    {
+        writeU32(file.data() + 0x0C, size);
+        CHECK(bcstm::parse(header, file.size()).has_value());
+        CHECK(bcstm::parse(header, file.size() + 1).has_value());
+        CHECK(failsWith(bcstm::parse(header, file.size() - 1), Errc::InvalidData));
+        CHECK(failsWith(bcstm::parse(header), Errc::InvalidData));
+    }
+    CHECK(failsWith(bcstm::parse(changed(file, set32(kStreamInfo + 0x10, 5)), file.size()), Errc::InvalidData));
+
+    // A large source must not let the first sample's offset wrap back into the header.
+    Bytes huge = build({.blockCount = 1, .lastBlockSamples = 1});
+    const uint32_t data = readU32(huge, 0x24);
+    writeU32(huge.data() + data + 4, UINT32_MAX);
+    writeU32(huge.data() + kStreamInfo + 0x34, UINT32_MAX - data);
+    CHECK(failsWith(bcstm::parse(huge, uint64_t(data) + UINT32_MAX), Errc::InvalidData));
+}
+
 TEST(bcstm_optional_parts)
 {
     const Bytes header = musicHeader();

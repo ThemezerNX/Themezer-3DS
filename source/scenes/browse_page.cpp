@@ -277,6 +277,7 @@ void BrowsePage::reload()
     iconsInFlight_ = 0;
     atlas_.clear();
     previews_.clear();
+    musicCheck_.cancel();
     list_.setCount(0);
     page_ = 0;
     pages_ = 1;
@@ -292,6 +293,7 @@ void BrowsePage::reload()
 void BrowsePage::refresh()
 {
     // the loads for the list there stop: its icons not there yet are asked for again if the page fails
+    musicCheck_.cancel();
     token_.cancel();
     token_ = CancelToken();
     iconsInFlight_ = 0;
@@ -385,6 +387,8 @@ void BrowsePage::fetchPage(int page)
                         // listed before the refresh: still on the SD card, and a site that lists only ids gave its
                         // name, author and description with its icon, which needn't be fetched again
                         entry.onSd = was->second.onSd;
+                        if (was->second.plazaMusic == true)
+                            entry.plazaMusic = true;
                         if (!entry.item.detailsUrl.empty() && !was->second.item.name.empty())
                         {
                             entry.item.name = std::move(was->second.item.name);
@@ -616,6 +620,8 @@ void BrowsePage::update(ui::Input& input, float dt)
     requestIcons();
 
     Entry* entry = selected();
+    if (musicCheck_.active() && (!entry || entry->key != musicCheckKey_))
+        musicCheck_.cancel();
     if (!entry)
         return;
     // the site's ThumbHash is behind it at once, even while the list scrolls (it takes a few milliseconds), while the
@@ -633,6 +639,21 @@ void BrowsePage::update(ui::Input& input, float dt)
                 return preview::split(picture);
             },
             Lane::Network);
+        // Check just the theme the selection rests on, after its picture and one at a time.
+        if (entry->item.musicInDownload && !entry->plazaMusic.has_value() && !musicCheck_.active() && !refreshing_)
+        {
+            musicCheckKey_ = entry->key;
+            musicCheck_ = jobs::async(
+                Lane::Network,
+                [client, zip = entry->item.downloadUrl](const CancelToken& token) {
+                    return themeplaza::hasMusic(*client, zip, token);
+                },
+                [this, key = entry->key](bool hasMusic) {
+                    musicCheck_.release();
+                    if (Entry* found = find(key))
+                        found->plazaMusic = hasMusic;
+                });
+        }
     }
     if (event == ui::ListView::Event::Activated)
         openActions();
@@ -729,7 +750,7 @@ void BrowsePage::drawDetails(const Entry& entry)
     FactsLine facts;
     if (entry.item.badgeCount > 0)
         facts.left(Icon::Badge, badgeCountOf(entry.item), color::kTextDim);
-    if (!entry.item.audioUrl.empty())
+    if (entry.hasMusic())
         facts.left(Icon::Music, tr("Has music"), color::kTextDim);
     if (entry.onSd)
         facts.right(Icon::Check, tr("Downloaded"), accent().light);
@@ -780,7 +801,7 @@ void BrowsePage::drawBottom(float top, float bottom)
         float right = x + w - row::kRight;
         if (entry.onSd)
             right = row::status(Icon::Check, tr("Downloaded"), accent().light, right, y, h);
-        if (!entry.item.audioUrl.empty())
+        if (entry.hasMusic())
             right = row::mark(Icon::Music, color::kTextFaint, right, y, h);
         row::lines(nameOf(entry.item), detailOf(entry.item), x, y, h, right);
     }, [this](float x, float y, float w, float h) {
@@ -924,7 +945,7 @@ void BrowsePage::openActions()
                            if (Entry* e = find(key))
                                download(*e, false);
                        }});
-    actions.push_back({Icon::Eye, tr("Preview"), entry->item.audioUrl.empty() ? std::string() : tr("With its music"),
+    actions.push_back({Icon::Eye, tr("Preview"), entry->hasMusic() ? tr("With its music") : std::string(),
                        true, false, [this, key] {
                            if (Entry* e = find(key))
                                openPreview(*e);
@@ -1010,6 +1031,7 @@ PreviewSource BrowsePage::previewOf(Entry& entry)
         return index >= 0 && index < static_cast<int>(entries_.size());
     };
     preview.neighbour = [this](int step) {
+        musicCheck_.cancel();
         list_.select(list_.selected() + step);
         return previewOf(*selected());
     };

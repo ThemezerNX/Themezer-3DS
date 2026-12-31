@@ -71,7 +71,8 @@ void installTheme(const library::Source& source, const std::string& name, ThemeM
             if (mode != ThemeMode::NoMusic && package.has(kMusicName))
             {
                 bgm = TZ_TRY(package.read(kMusicName, home::kBgmCacheSize + 1));
-                if (auto info = bcstm::parse(ByteSpan(bgm).first(std::min(bgm.size(), bcstm::kHeaderSize))))
+                const ByteSpan header = ByteSpan(bgm).first(std::min(bgm.size(), bcstm::kHeaderSize));
+                if (auto info = bcstm::parse(header, bgm.size()))
                     outcome.mono = info->mono();
             }
             progress.setStatus(tr("Writing to the HOME Menu"));
